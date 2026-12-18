@@ -17,6 +17,7 @@ create table if not exists public.site_settings (
   bkash_number text not null default '',
   nagad_number text not null default '',
   facebook_pixel_id text not null default '',
+  tiktok_pixel_id text not null default '',
   updated_at timestamptz not null default now()
 );
 

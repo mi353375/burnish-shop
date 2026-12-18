@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Product, SiteSettings } from "@/types/database";
 import { formatBDT, getDiscountPercent } from "@/lib/utils";
+import { trackAddToCart, trackViewContent } from "@/lib/tracking";
 import { useCart } from "./CartContext";
 
 export function ProductDetailClient({
@@ -39,7 +40,23 @@ export function ProductDetailClient({
 
   const discount = getDiscountPercent(product.price, product.compare_price);
 
+  useEffect(() => {
+    trackViewContent({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      category: product.category,
+    });
+  }, [product.id, product.name, product.price, product.category]);
+
   const handleAdd = () => {
+    trackAddToCart({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      qty,
+      category: product.category,
+    });
     addItem({
       product_id: product.id,
       slug: product.slug,

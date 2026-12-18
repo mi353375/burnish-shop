@@ -22,7 +22,13 @@ export default function AdminSettingsPage() {
       .eq("id", 1)
       .maybeSingle()
       .then(({ data }) => {
-        if (data) setForm(data as SiteSettings);
+        if (data)
+          setForm({
+            ...DEMO_SETTINGS,
+            ...(data as SiteSettings),
+            facebook_pixel_id: data.facebook_pixel_id || "",
+            tiktok_pixel_id: data.tiktok_pixel_id || "",
+          });
         setLoading(false);
       });
   }, []);
@@ -55,7 +61,7 @@ export default function AdminSettingsPage() {
   return (
     <AdminShell
       title="শপ সেটিংস"
-      subtitle="শপের নাম, ফোন, WhatsApp, ডেলিভারি চার্জ, bKash/Nagad ও Facebook Pixel সেটআপ করো"
+      subtitle="শপের নাম, ফোন, WhatsApp, ডেলিভারি চার্জ, bKash/Nagad, Meta ও TikTok Pixel সেটআপ করো"
     >
       {loading ? (
         <div className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500">
@@ -211,19 +217,73 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">
-              Facebook Pixel ID (অ্যাড ট্র্যাকিংয়ের জন্য — ঐচ্ছিক)
-            </label>
-            <input
-              type="text"
-              value={form.facebook_pixel_id}
-              onChange={(e) =>
-                setForm({ ...form, facebook_pixel_id: e.target.value })
-              }
-              placeholder="যেমন: 123456789012345"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-emerald-500"
-            />
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  অ্যাডস ট্র্যাকিং — Meta (Facebook) ও TikTok Pixel
+                </h3>
+                <p className="text-xs text-slate-600">
+                  এখানে Pixel ID বসিয়ে সেভ করলেই স্টোর এবং সব ল্যান্ডিং পেজে{" "}
+                  <span className="font-mono font-semibold">
+                    PageView, ViewContent, AddToCart, InitiateCheckout, Purchase / CompletePayment
+                  </span>{" "}
+                  অটোমেটিক ট্র্যাক হবে।
+                </p>
+              </div>
+              <div className="flex gap-1.5">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                    form.facebook_pixel_id?.trim()
+                      ? "bg-blue-600 text-white"
+                      : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  Meta: {form.facebook_pixel_id?.trim() ? "Active" : "Off"}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                    form.tiktok_pixel_id?.trim()
+                      ? "bg-slate-900 text-white"
+                      : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  TikTok: {form.tiktok_pixel_id?.trim() ? "Active" : "Off"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Meta (Facebook) Pixel ID
+                </label>
+                <input
+                  type="text"
+                  value={form.facebook_pixel_id}
+                  onChange={(e) =>
+                    setForm({ ...form, facebook_pixel_id: e.target.value })
+                  }
+                  placeholder="যেমন: 123456789012345"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  TikTok Pixel ID
+                </label>
+                <input
+                  type="text"
+                  value={form.tiktok_pixel_id}
+                  onChange={(e) =>
+                    setForm({ ...form, tiktok_pixel_id: e.target.value })
+                  }
+                  placeholder="যেমন: CXXXXXXXXXXXXXXXXX"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
           </div>
 
           {error ? (

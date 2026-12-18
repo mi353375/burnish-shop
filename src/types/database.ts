@@ -11,6 +11,7 @@ export interface SiteSettings {
   bkash_number: string;
   nagad_number: string;
   facebook_pixel_id: string;
+  tiktok_pixel_id: string;
   updated_at?: string;
 }
 

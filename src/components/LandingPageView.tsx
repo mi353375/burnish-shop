@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -25,6 +25,11 @@ import {
   getYouTubeEmbedUrl,
 } from "@/lib/utils";
 import { getSupabaseBrowser, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  trackInitiateCheckout,
+  trackPurchase,
+  trackViewContent,
+} from "@/lib/tracking";
 import { OrderSuccessModal } from "./OrderSuccessModal";
 
 const THEMES: Record<
@@ -143,12 +148,19 @@ export function LandingPageView({
   }, []);
 
   useEffect(() => {
+    trackViewContent({
+      id: page.product_id || page.id,
+      name: page.title,
+      price: page.offer_price,
+      category: "Landing Page Offer",
+    });
+
     if (!isSupabaseConfigured || !page.slug) return;
     const supabase = getSupabaseBrowser();
     supabase
       .rpc("increment_landing_page_views", { page_slug: page.slug })
       .then(() => {});
-  }, [page.slug]);
+  }, [page.slug, page.id, page.product_id, page.title, page.offer_price]);
 
   const hours = String(Math.floor(secondsLeft / 3600)).padStart(2, "0");
   const mins = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, "0");
@@ -169,7 +181,25 @@ export function LandingPageView({
 
   const waNumber = (settings.whatsapp || "").replace(/[^0-9]/g, "");
 
+  const checkoutTracked = useRef(false);
+  const fireInitiateCheckoutOnce = () => {
+    if (checkoutTracked.current) return;
+    checkoutTracked.current = true;
+    trackInitiateCheckout({
+      items: [
+        {
+          id: page.product_id || page.id,
+          name: `${page.title} — ${activePkg.label}`,
+          price: activePkg.price,
+          qty: activePkg.qty || 1,
+        },
+      ],
+      total,
+    });
+  };
+
   const scrollToOrder = () => {
+    fireInitiateCheckoutOnce();
     const el = document.getElementById("order-form");
     el?.scrollIntoView({ behavior: "smooth" });
   };
@@ -222,6 +252,20 @@ export function LandingPageView({
       if (insertError) {
         throw new Error(insertError.message);
       }
+
+      trackPurchase({
+        orderNumber,
+        items: [
+          {
+            id: page.product_id || page.id,
+            name: `${page.title} — ${activePkg.label}`,
+            price: activePkg.price,
+            qty: activePkg.qty || 1,
+          },
+        ],
+        total,
+        customerPhone: phone.trim(),
+      });
 
       setSuccessOrder({
         orderNumber,
@@ -536,7 +580,11 @@ export function LandingPageView({
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-8 grid gap-8 lg:grid-cols-12">
+          <form
+            onSubmit={handleSubmit}
+            onFocus={fireInitiateCheckoutOnce}
+            className="mt-8 grid gap-8 lg:grid-cols-12"
+          >
             {/* Step 1: Package & Customer info */}
             <div className="space-y-5 lg:col-span-7">
               <div>

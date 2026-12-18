@@ -14,6 +14,7 @@ export const DEMO_SETTINGS: SiteSettings = {
   bkash_number: "01700-000000",
   nagad_number: "01700-000000",
   facebook_pixel_id: "",
+  tiktok_pixel_id: "",
 };
 
 export const DEMO_PRODUCTS: Product[] = [

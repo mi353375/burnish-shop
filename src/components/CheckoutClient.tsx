@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -15,6 +15,7 @@ import { SiteSettings } from "@/types/database";
 import { useCart } from "./CartContext";
 import { formatBDT, generateOrderNumber } from "@/lib/utils";
 import { getSupabaseBrowser } from "@/lib/supabase";
+import { trackInitiateCheckout, trackPurchase } from "@/lib/tracking";
 import { OrderSuccessModal } from "./OrderSuccessModal";
 
 export function CheckoutClient({ settings }: { settings: SiteSettings }) {
@@ -46,6 +47,22 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
       ? settings.inside_dhaka_charge
       : settings.outside_dhaka_charge;
   const total = subtotal + deliveryCharge;
+
+  const checkoutTracked = useRef(false);
+  useEffect(() => {
+    if (items.length > 0 && !checkoutTracked.current) {
+      checkoutTracked.current = true;
+      trackInitiateCheckout({
+        items: items.map((i) => ({
+          id: i.product_id,
+          name: i.name,
+          price: i.price,
+          qty: i.qty,
+        })),
+        total: subtotal,
+      });
+    }
+  }, [items, subtotal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,6 +115,18 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
       if (insertError) {
         throw new Error(insertError.message);
       }
+
+      trackPurchase({
+        orderNumber,
+        items: items.map((i) => ({
+          id: i.product_id,
+          name: i.name,
+          price: i.price,
+          qty: i.qty,
+        })),
+        total,
+        customerPhone: phone.trim(),
+      });
 
       clearCart();
       setSuccessOrder({

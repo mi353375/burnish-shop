@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import Script from "next/script";
+import { trackPageView } from "@/lib/tracking";
+
+interface TrackingPixelsProps {
+  metaPixelId?: string;
+  tiktokPixelId?: string;
+}
+
+export function TrackingPixels({
+  metaPixelId,
+  tiktokPixelId,
+}: TrackingPixelsProps) {
+  const pathname = usePathname();
+  const isFirstLoad = useRef(true);
+
+  const cleanMetaId = (metaPixelId || "").replace(/[^0-9]/g, "");
+  const cleanTiktokId = (tiktokPixelId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+
+  // Fire PageView on client-side SPA navigations (skip admin routes & initial mount since init script already fires PageView)
+  useEffect(() => {
+    if (isFirstLoad.current) {
+      isFirstLoad.current = false;
+      return;
+    }
+    if (pathname?.startsWith("/admin")) return;
+    if (!cleanMetaId && !cleanTiktokId) return;
+    trackPageView();
+  }, [pathname, cleanMetaId, cleanTiktokId]);
+
+  // Do not fire ad pixels inside Admin Panel
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
+
+  return (
+    <>
+      {/* Meta (Facebook) Pixel */}
+      {cleanMetaId ? (
+        <>
+          <Script id="meta-pixel-init" strategy="afterInteractive">
+            {`
+              !function(f,b,e,v,n,t,s)
+              {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+              n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+              if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+              n.queue=[];t=b.createElement(e);t.async=!0;
+              t.src=v;s=b.getElementsByTagName(e)[0];
+              s.parentNode.insertBefore(t,s)}(window, document,'script',
+              'https://connect.facebook.net/en_US/fbevents.js');
+              fbq('init', '${cleanMetaId}');
+              fbq('track', 'PageView');
+            `}
+          </Script>
+          <noscript>
+            <img
+              height="1"
+              width="1"
+              style={{ display: "none" }}
+              src={`https://www.facebook.com/tr?id=${cleanMetaId}&ev=PageView&noscript=1`}
+              alt=""
+            />
+          </noscript>
+        </>
+      ) : null}
+
+      {/* TikTok Pixel */}
+      {cleanTiktokId ? (
+        <Script id="tiktok-pixel-init" strategy="afterInteractive">
+          {`
+            !function (w, d, t) {
+              w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];
+              ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"];
+              ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};
+              for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);
+              ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};
+              ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;
+              ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};
+              n=document.createElement("script");n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;
+              e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
+              ttq.load('${cleanTiktokId}');
+              ttq.page();
+            }(window, document, 'ttq');
+          `}
+        </Script>
+      ) : null}
+    </>
+  );
+}

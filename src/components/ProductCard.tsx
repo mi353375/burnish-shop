@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ShoppingBag, Zap } from "lucide-react";
 import { Product } from "@/types/database";
 import { formatBDT, getDiscountPercent } from "@/lib/utils";
+import { trackAddToCart } from "@/lib/tracking";
 import { useCart } from "./CartContext";
 
 export function ProductCard({ product }: { product: Product }) {
@@ -16,6 +17,13 @@ export function ProductCard({ product }: { product: Product }) {
     "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80";
 
   const handleAddToCart = () => {
+    trackAddToCart({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      qty: 1,
+      category: product.category,
+    });
     addItem({
       product_id: product.id,
       slug: product.slug,
@@ -28,6 +36,13 @@ export function ProductCard({ product }: { product: Product }) {
   };
 
   const handleBuyNow = () => {
+    trackAddToCart({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      qty: 1,
+      category: product.category,
+    });
     addItem({
       product_id: product.id,
       slug: product.slug,

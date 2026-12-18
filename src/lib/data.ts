@@ -20,7 +20,15 @@ export async function getSiteSettings(): Promise<{
     if (error || !data) {
       return { settings: DEMO_SETTINGS, isLiveDb: false };
     }
-    return { settings: data as SiteSettings, isLiveDb: true };
+    return {
+      settings: {
+        ...DEMO_SETTINGS,
+        ...data,
+        tiktok_pixel_id: data.tiktok_pixel_id || "",
+        facebook_pixel_id: data.facebook_pixel_id || "",
+      } as SiteSettings,
+      isLiveDb: true,
+    };
   } catch {
     return { settings: DEMO_SETTINGS, isLiveDb: false };
   }

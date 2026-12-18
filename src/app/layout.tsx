@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/CartContext";
+import { TrackingPixels } from "@/components/TrackingPixels";
 import { getSiteSettings } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
 
 const hindSiliguri = Hind_Siliguri({
   subsets: ["bengali", "latin"],
@@ -35,27 +38,11 @@ export default async function RootLayout({
 
   return (
     <html lang="bn" className={`${hindSiliguri.variable} ${jakarta.variable}`}>
-      <head>
-        {settings.facebook_pixel_id ? (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `
-                !function(f,b,e,v,n,t,s)
-                {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-                n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-                if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-                n.queue=[];t=b.createElement(e);t.async=!0;
-                t.src=v;s=b.getElementsByTagName(e)[0];
-                s.parentNode.insertBefore(t,s)}(window, document,'script',
-                'https://connect.facebook.net/en_US/fbevents.js');
-                fbq('init', '${settings.facebook_pixel_id.replace(/[^0-9]/g, "")}');
-                fbq('track', 'PageView');
-              `,
-            }}
-          />
-        ) : null}
-      </head>
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+        <TrackingPixels
+          metaPixelId={settings.facebook_pixel_id}
+          tiktokPixelId={settings.tiktok_pixel_id}
+        />
         <CartProvider>{children}</CartProvider>
       </body>
     </html>
