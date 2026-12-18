@@ -66,11 +66,11 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
               সব প্রোডাক্ট
             </Link>
             <Link
-              href="/#hot-offers"
-              className="flex items-center gap-1 text-amber-600 hover:text-amber-700 transition"
+              href="/hot-offers"
+              className="flex items-center gap-1 text-rose-600 hover:text-rose-700 transition"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>স্পেশাল অফার</span>
+              <span>হট অফার</span>
             </Link>
             <Link
               href="/admin"
@@ -125,11 +125,11 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                 সব প্রোডাক্ট
               </Link>
               <Link
-                href="/#hot-offers"
+                href="/hot-offers"
                 onClick={() => setMobileMenu(false)}
-                className="rounded-lg px-3 py-2 text-amber-700 hover:bg-amber-50"
+                className="rounded-lg px-3 py-2 text-rose-700 hover:bg-rose-50"
               >
-                স্পেশাল অফার ল্যান্ডিং পেজ
+                হট অফার (স্পেশাল ছাড়!)
               </Link>
               <Link
                 href="/admin"

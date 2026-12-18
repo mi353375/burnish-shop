@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowRight,
   Flame,
   Headphones,
@@ -8,24 +9,26 @@ import {
   Sparkles,
   Truck,
 } from "lucide-react";
-import {
-  getActiveProducts,
-  getPublishedLandingPages,
-  getSiteSettings,
-} from "@/lib/data";
+import { getActiveProducts, getSiteSettings } from "@/lib/data";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { ProductGridFilter } from "@/components/ProductGridFilter";
-import { formatBDT, getDiscountPercent } from "@/lib/utils";
+import { ProductCard } from "@/components/ProductCard";
+import { FlashSaleTimer } from "@/components/FlashSaleTimer";
+import { HomeCatalogSection } from "@/components/HomeCatalogSection";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [{ settings }, { products }, landingPages] = await Promise.all([
+  const [{ settings }, { products }] = await Promise.all([
     getSiteSettings(),
     getActiveProducts(),
-    getPublishedLandingPages(),
   ]);
+
+  const hotProducts = products
+    .filter(
+      (p) => (p.compare_price && p.compare_price > p.price) || p.is_featured
+    )
+    .slice(0, 10);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -54,22 +57,20 @@ export default async function HomePage() {
                 </p>
 
                 <div className="mt-8 flex flex-wrap gap-3.5">
-                  <Link
-                    href="/shop"
+                  <a
+                    href="#all-products"
                     className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400 sm:text-base"
                   >
                     <span>শপিং শুরু করুন</span>
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowDown className="h-4 w-4" />
+                  </a>
+                  <Link
+                    href="/hot-offers"
+                    className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-6 py-3.5 text-sm font-extrabold text-amber-200 backdrop-blur-xs transition hover:bg-amber-500/25 sm:text-base"
+                  >
+                    <Flame className="h-4 w-4 text-amber-400" />
+                    <span>হট অফার দেখুন ({hotProducts.length || 10})</span>
                   </Link>
-                  {landingPages[0] ? (
-                    <Link
-                      href={`/offer/${landingPages[0].slug}`}
-                      className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-xs transition hover:bg-white/20 sm:text-base"
-                    >
-                      <Flame className="h-4 w-4 text-amber-400" />
-                      <span>হট অফার দেখুন</span>
-                    </Link>
-                  ) : null}
                 </div>
               </div>
 
@@ -114,102 +115,45 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Hot Offer Landing Pages Showcase */}
-        {landingPages.length > 0 ? (
+        {/* Hot Offer Flash Sale Strip */}
+        {hotProducts.length > 0 ? (
           <section
             id="hot-offers"
             className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8"
           >
-            <div className="mb-6 flex items-end justify-between">
-              <div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-600">
-                  <Flame className="h-4 w-4" /> Special Offer Pages
-                </span>
-                <h2 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-                  চলমান স্পেশাল অফারসমূহ
-                </h2>
-              </div>
-            </div>
-
-            <div className="grid gap-5 md:grid-cols-2">
-              {landingPages.map((lp) => {
-                const disc = getDiscountPercent(
-                  lp.offer_price,
-                  lp.regular_price
-                );
-                return (
+            <div className="rounded-3xl border border-rose-200/80 bg-gradient-to-br from-rose-50/80 via-white to-amber-50/70 p-5 sm:p-7">
+              <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-600">
+                    <Flame className="h-4 w-4" /> Flash Sale — ৩৫% পর্যন্ত ছাড়!
+                  </span>
+                  <h2 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                    আজকের হট অফারসমূহ
+                  </h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <FlashSaleTimer initialHours={11} />
                   <Link
-                    key={lp.id}
-                    href={`/offer/${lp.slug}`}
-                    className="group relative flex flex-col overflow-hidden rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-white to-amber-50/40 p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-xl sm:flex-row sm:items-center sm:gap-6"
+                    href="/hot-offers"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-rose-700 sm:text-sm"
                   >
-                    {lp.hero_image ? (
-                      <img
-                        src={lp.hero_image}
-                        alt={lp.title}
-                        className="h-44 w-full shrink-0 rounded-2xl object-cover sm:h-36 sm:w-36"
-                      />
-                    ) : null}
-                    <div className="mt-4 flex-1 sm:mt-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-bold text-amber-800">
-                          {lp.hero_badge || "স্পেশাল অফার"}
-                        </span>
-                        {disc ? (
-                          <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
-                            {disc}% ছাড়
-                          </span>
-                        ) : null}
-                      </div>
-                      <h3 className="mt-2.5 line-clamp-2 text-lg font-extrabold text-slate-900 group-hover:text-emerald-700">
-                        {lp.hero_headline}
-                      </h3>
-                      <div className="mt-3 flex items-center justify-between">
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-xl font-extrabold text-emerald-700">
-                            {formatBDT(lp.offer_price)}
-                          </span>
-                          {lp.regular_price &&
-                          lp.regular_price > lp.offer_price ? (
-                            <span className="text-xs text-slate-400 line-through">
-                              {formatBDT(lp.regular_price)}
-                            </span>
-                          ) : null}
-                        </div>
-                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700 group-hover:translate-x-1 transition">
-                          অফার দেখুন <ArrowRight className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
-                    </div>
+                    <span>সব {hotProducts.length}টি অফার</span>
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
-                );
-              })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {hotProducts.slice(0, 4).map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
             </div>
           </section>
         ) : null}
 
-        {/* Products Catalog */}
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-          <div className="mb-6 flex items-end justify-between">
-            <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600">
-                Our Collection
-              </span>
-              <h2 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-                জনপ্রিয় প্রোডাক্টসমূহ
-              </h2>
-            </div>
-            <Link
-              href="/shop"
-              className="inline-flex items-center gap-1 text-sm font-bold text-emerald-700 hover:text-emerald-800"
-            >
-              <span>সব দেখুন</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <ProductGridFilter products={products} />
-        </section>
+        {/* Smart Category Cards + Full Catalog with Smooth Scroll */}
+        <HomeCatalogSection products={products} />
       </main>
 
       <Footer settings={settings} />

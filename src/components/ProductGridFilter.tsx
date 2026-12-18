@@ -10,13 +10,29 @@ const PAGE_SIZE = 24;
 export function ProductGridFilter({
   products,
   showSearch = true,
+  activeCategory,
+  onCategoryChange,
 }: {
   products: Product[];
   showSearch?: boolean;
+  activeCategory?: string;
+  onCategoryChange?: (cat: string) => void;
 }) {
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [internalCategory, setInternalCategory] = useState<string>("All");
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const selectedCategory =
+    activeCategory !== undefined ? activeCategory : internalCategory;
+
+  const setSelectedCategory = (cat: string) => {
+    if (onCategoryChange) {
+      onCategoryChange(cat);
+    } else {
+      setInternalCategory(cat);
+    }
+    setVisibleCount(PAGE_SIZE);
+  };
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -53,10 +69,7 @@ export function ProductGridFilter({
           {categoryCounts.map(([cat, count]) => (
             <button
               key={cat}
-              onClick={() => {
-                setSelectedCategory(cat);
-                setVisibleCount(PAGE_SIZE);
-              }}
+              onClick={() => setSelectedCategory(cat)}
               className={`rounded-full px-4 py-2 text-xs font-bold transition sm:text-sm ${
                 selectedCategory === cat
                   ? "bg-slate-900 text-white shadow-sm"
