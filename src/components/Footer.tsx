@@ -48,18 +48,18 @@ export function Footer({ settings }: { settings: SiteSettings }) {
               </li>
               <li>
                 <Link
-                  href="/checkout"
+                  href="/hot-offers"
                   className="hover:text-emerald-400 transition"
                 >
-                  চেকআউট
+                  হট অফারসমূহ
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/admin"
+                  href="/#categories"
                   className="hover:text-emerald-400 transition"
                 >
-                  অ্যাডমিন প্যানেল
+                  ক্যাটাগরি
                 </Link>
               </li>
             </ul>

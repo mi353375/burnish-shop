@@ -7,18 +7,22 @@ import {
   HeartPulse,
   Home,
   Lamp,
+  LayoutGrid,
   Scissors,
   Sparkles,
   Utensils,
   Watch,
-  LayoutGrid,
 } from "lucide-react";
 import { Product } from "@/types/database";
 import { ProductGridFilter } from "./ProductGridFilter";
 
 const CATEGORY_META: Record<
   string,
-  { icon: React.ComponentType<{ className?: string }>; accent: string; bn: string }
+  {
+    icon: React.ComponentType<{ className?: string }>;
+    accent: string;
+    bn: string;
+  }
 > = {
   "Gadgets & Electronics": {
     icon: Cpu,
@@ -94,7 +98,10 @@ export function HomeCatalogSection({ products }: { products: Product[] }) {
   return (
     <>
       {/* Smart Category Showcase */}
-      <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
+      <section
+        id="categories"
+        className="scroll-mt-20 mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8"
+      >
         <div className="mb-6 flex items-end justify-between">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600">
@@ -128,17 +135,26 @@ export function HomeCatalogSection({ products }: { products: Product[] }) {
                 key={cat}
                 type="button"
                 onClick={() => handlePickCategory(cat)}
-                className={`group flex items-center gap-3 rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
+                className={`group flex items-center gap-3 rounded-2xl border p-3 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                   isSelected
                     ? "border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/20"
-                    : "border-slate-200 bg-white hover:border-emerald-300"
+                    : "border-slate-200/90 bg-white hover:border-emerald-300"
                 }`}
               >
-                <div
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ${meta.accent}`}
-                >
-                  <Icon className="h-5 w-5" />
-                </div>
+                {info.thumb ? (
+                  <img
+                    src={info.thumb}
+                    alt={cat}
+                    loading="lazy"
+                    className="h-12 w-12 shrink-0 rounded-xl object-cover bg-slate-100 ring-1 ring-slate-200/80"
+                  />
+                ) : (
+                  <div
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1 ${meta.accent}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-extrabold text-slate-900 sm:text-sm">
                     {cat}
@@ -156,7 +172,7 @@ export function HomeCatalogSection({ products }: { products: Product[] }) {
       {/* Main Products Grid */}
       <section
         id="all-products"
-        className="scroll-mt-20 mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"
+        className="scroll-mt-20 mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8"
       >
         <div className="mb-6 flex items-end justify-between">
           <div>

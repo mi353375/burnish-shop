@@ -5,23 +5,19 @@ import { CartItem } from "@/types/database";
 
 interface CartContextType {
   items: CartItem[];
-  isOpen: boolean;
-  openCart: () => void;
-  closeCart: () => void;
-  addItem: (item: CartItem) => void;
-  removeItem: (productId: string, variant?: string) => void;
+  setDirectItem: (item: CartItem) => void;
   updateQty: (productId: string, qty: number, variant?: string) => void;
+  removeItem: (productId: string, variant?: string) => void;
   clearCart: () => void;
   subtotal: number;
   totalItems: number;
 }
 
 const CartContext = createContext<CartContextType | null>(null);
-const STORAGE_KEY = "barnish_shop_cart_v1";
+const STORAGE_KEY = "barnish_shop_checkout_v2";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -46,24 +42,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items, hydrated]);
 
-  const addItem = (incoming: CartItem) => {
-    setItems((prev) => {
-      const idx = prev.findIndex(
-        (i) =>
-          i.product_id === incoming.product_id &&
-          (i.variant || "") === (incoming.variant || "")
-      );
-      if (idx > -1) {
-        const updated = [...prev];
-        updated[idx] = {
-          ...updated[idx],
-          qty: updated[idx].qty + incoming.qty,
-        };
-        return updated;
-      }
-      return [...prev, incoming];
-    });
-    setIsOpen(true);
+  // Direct instant checkout: replaces checkout item immediately with zero cart drawer hassle
+  const setDirectItem = (incoming: CartItem) => {
+    setItems([incoming]);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([incoming]));
+    } catch {
+      // ignore
+    }
   };
 
   const removeItem = (productId: string, variant?: string) => {
@@ -79,10 +65,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateQty = (productId: string, qty: number, variant?: string) => {
-    if (qty <= 0) {
-      removeItem(productId, variant);
-      return;
-    }
+    if (qty <= 0) return;
     setItems((prev) =>
       prev.map((i) =>
         i.product_id === productId && (i.variant || "") === (variant || "")
@@ -101,10 +84,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     <CartContext.Provider
       value={{
         items,
-        isOpen,
-        openCart: () => setIsOpen(true),
-        closeCart: () => setIsOpen(false),
-        addItem,
+        setDirectItem,
         removeItem,
         updateQty,
         clearCart,

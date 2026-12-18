@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   CheckCircle2,
   Minus,
   Plus,
   ShieldCheck,
-  ShoppingBag,
   Truck,
   Zap,
 } from "lucide-react";
@@ -24,7 +24,7 @@ export function ProductDetailClient({
   settings: SiteSettings;
 }) {
   const router = useRouter();
-  const { addItem } = useCart();
+  const { setDirectItem } = useCart();
   const images =
     product.images && product.images.length > 0
       ? product.images
@@ -49,7 +49,7 @@ export function ProductDetailClient({
     });
   }, [product.id, product.name, product.price, product.category]);
 
-  const handleAdd = () => {
+  const handleOrderNow = () => {
     trackAddToCart({
       id: product.id,
       name: product.name,
@@ -57,7 +57,7 @@ export function ProductDetailClient({
       qty,
       category: product.category,
     });
-    addItem({
+    setDirectItem({
       product_id: product.id,
       slug: product.slug,
       name: product.name,
@@ -66,10 +66,6 @@ export function ProductDetailClient({
       image: images[0],
       variant: selectedVariant || undefined,
     });
-  };
-
-  const handleOrderNow = () => {
-    handleAdd();
     router.push("/checkout");
   };
 
@@ -77,11 +73,11 @@ export function ProductDetailClient({
     <div className="grid gap-10 lg:grid-cols-12">
       {/* Gallery */}
       <div className="lg:col-span-6">
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-3 shadow-xs">
           <img
             src={activeImage}
             alt={product.name}
-            className="aspect-square w-full object-cover"
+            className="aspect-square w-full rounded-2xl object-cover"
           />
         </div>
         {images.length > 1 ? (
@@ -191,24 +187,22 @@ export function ProductDetailClient({
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+        {/* Single Direct Instant Order Button */}
+        <div className="mt-7">
           <button
             type="button"
             onClick={handleOrderNow}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-4 text-base font-extrabold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-4 text-base font-extrabold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700"
           >
-            <Zap className="h-5 w-5" />
-            <span>এখনই অর্ডার করুন</span>
+            <Zap className="h-5 w-5 fill-amber-300 text-amber-300" />
+            <span>
+              এখনই অর্ডার করুন — {formatBDT(product.price * qty)}
+            </span>
+            <ArrowRight className="h-5 w-5" />
           </button>
-          <button
-            type="button"
-            onClick={handleAdd}
-            className="flex items-center justify-center gap-2 rounded-2xl border-2 border-slate-900 bg-white px-6 py-4 text-base font-extrabold text-slate-900 transition hover:bg-slate-900 hover:text-white"
-          >
-            <ShoppingBag className="h-5 w-5" />
-            <span>কার্টে যোগ করুন</span>
-          </button>
+          <p className="mt-2 text-center text-xs text-slate-500">
+            ক্লিক করলেই সরাসরি চেকআউট ফর্মে চলে যাবে • কোনো অগ্রিম টাকা লাগবে না
+          </p>
         </div>
 
         {/* Trust strip */}

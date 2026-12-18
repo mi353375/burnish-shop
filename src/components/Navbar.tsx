@@ -2,26 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import {
-  Menu,
-  Phone,
-  ShieldCheck,
-  ShoppingBag,
-  Sparkles,
-  X,
-} from "lucide-react";
-import { useCart } from "./CartContext";
-import { CartDrawer } from "./CartDrawer";
+import { Flame, Menu, Phone, Sparkles, X } from "lucide-react";
 import { SiteSettings } from "@/types/database";
 
 export function Navbar({ settings }: { settings: SiteSettings }) {
-  const { openCart, totalItems } = useCart();
   const [mobileMenu, setMobileMenu] = useState(false);
 
   return (
     <>
       {settings.announcement_text ? (
-        <div className="bg-slate-900 px-4 py-2 text-center text-xs font-medium text-emerald-300 sm:text-sm">
+        <div className="bg-emerald-950 px-4 py-2 text-center text-xs font-medium text-emerald-100 sm:text-sm">
           <div className="mx-auto flex max-w-7xl items-center justify-center gap-2">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
             <span>{settings.announcement_text}</span>
@@ -58,7 +48,7 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
             </Link>
           </div>
 
-          <nav className="hidden items-center gap-7 text-sm font-semibold text-slate-700 md:flex">
+          <nav className="hidden items-center gap-7 text-sm font-bold text-slate-700 md:flex">
             <Link href="/" className="hover:text-emerald-600 transition">
               হোম
             </Link>
@@ -66,84 +56,70 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
               সব প্রোডাক্ট
             </Link>
             <Link
-              href="/hot-offers"
-              className="flex items-center gap-1 text-rose-600 hover:text-rose-700 transition"
+              href="/#categories"
+              className="hover:text-emerald-600 transition"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>হট অফার</span>
+              ক্যাটাগরি
             </Link>
             <Link
-              href="/admin"
-              className="flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition"
+              href="/hot-offers"
+              className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3.5 py-1.5 text-rose-600 ring-1 ring-rose-200 hover:bg-rose-100 transition"
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Admin</span>
+              <Flame className="h-3.5 w-3.5" />
+              <span>হট অফার</span>
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5">
             {settings.phone ? (
               <a
                 href={`tel:${settings.phone}`}
-                className="hidden items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700 lg:flex"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 sm:text-sm"
               >
-                <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                <span>{settings.phone}</span>
+                <Phone className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{settings.phone}</span>
+                <span className="sm:hidden">কল করুন</span>
               </a>
             ) : null}
-
-            <button
-              onClick={openCart}
-              className="relative flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              <span className="hidden sm:inline">কার্ট</span>
-              {totalItems > 0 ? (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-xs font-extrabold text-slate-950">
-                  {totalItems}
-                </span>
-              ) : null}
-            </button>
           </div>
         </div>
 
         {mobileMenu ? (
           <div className="border-t border-slate-200 bg-white px-4 py-4 md:hidden">
-            <div className="flex flex-col gap-3 text-sm font-semibold text-slate-700">
+            <div className="flex flex-col gap-2 text-sm font-bold text-slate-700">
               <Link
                 href="/"
                 onClick={() => setMobileMenu(false)}
-                className="rounded-lg px-3 py-2 hover:bg-slate-100"
+                className="rounded-xl px-3.5 py-2.5 hover:bg-slate-100"
               >
                 হোম
               </Link>
               <Link
                 href="/shop"
                 onClick={() => setMobileMenu(false)}
-                className="rounded-lg px-3 py-2 hover:bg-slate-100"
+                className="rounded-xl px-3.5 py-2.5 hover:bg-slate-100"
               >
                 সব প্রোডাক্ট
               </Link>
               <Link
-                href="/hot-offers"
+                href="/#categories"
                 onClick={() => setMobileMenu(false)}
-                className="rounded-lg px-3 py-2 text-rose-700 hover:bg-rose-50"
+                className="rounded-xl px-3.5 py-2.5 hover:bg-slate-100"
               >
-                হট অফার (স্পেশাল ছাড়!)
+                ক্যাটাগরি
               </Link>
               <Link
-                href="/admin"
+                href="/hot-offers"
                 onClick={() => setMobileMenu(false)}
-                className="rounded-lg bg-slate-100 px-3 py-2 text-slate-900"
+                className="flex items-center gap-2 rounded-xl bg-rose-50 px-3.5 py-2.5 text-rose-700"
               >
-                অ্যাডমিন প্যানেল (Admin)
+                <Flame className="h-4 w-4" />
+                <span>হট অফার (স্পেশাল ছাড়!)</span>
               </Link>
             </div>
           </div>
         ) : null}
       </header>
-
-      <CartDrawer />
     </>
   );
 }

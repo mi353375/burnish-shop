@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   Loader2,
   MapPin,
+  Minus,
   Phone,
+  Plus,
   ShoppingBag,
   Truck,
   User,
@@ -19,7 +21,7 @@ import { trackInitiateCheckout, trackPurchase } from "@/lib/tracking";
 import { OrderSuccessModal } from "./OrderSuccessModal";
 
 export function CheckoutClient({ settings }: { settings: SiteSettings }) {
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, updateQty, clearCart } = useCart();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -69,7 +71,7 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
     setError(null);
 
     if (items.length === 0) {
-      setError("আপনার কার্ট খালি! আগে প্রোডাক্ট যোগ করুন।");
+      setError("কোনো প্রোডাক্ট সিলেক্ট করা নেই! আগে একটি প্রোডাক্ট বেছে নিন।");
       return;
     }
     if (!name.trim() || !phone.trim() || !address.trim()) {
@@ -137,9 +139,7 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "অর্ডার সাবমিট করতে সমস্যা হয়েছে।";
-      setError(
-        `অর্ডার সাবমিট হয়নি: ${message} (Supabase-এ schema.sql রান করা আছে কিনা চেক করুন)`
-      );
+      setError(`অর্ডার সাবমিট হয়নি: ${message}`);
     } finally {
       setSubmitting(false);
     }
@@ -158,16 +158,17 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
 
   if (items.length === 0) {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-10 text-center">
+      <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-xs">
         <ShoppingBag className="mx-auto h-12 w-12 text-slate-300" />
         <h2 className="mt-4 text-xl font-extrabold text-slate-900">
-          আপনার কার্টে কোনো প্রোডাক্ট নেই
+          কোনো প্রোডাক্ট সিলেক্ট করা হয়নি
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          শপ থেকে পছন্দের প্রোডাক্ট যোগ করে চেকআউট করুন।
+          যেকোনো প্রোডাক্টের &ldquo;অর্ডার করুন&rdquo; বাটনে ক্লিক করলেই সরাসরি
+          এখানে অর্ডার করতে পারবেন।
         </p>
         <Link
-          href="/shop"
+          href="/#all-products"
           className="mt-6 inline-block rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white hover:bg-emerald-700"
         >
           প্রোডাক্ট দেখুন
@@ -291,7 +292,7 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="যদি কোনো বিশেষ নির্দেশনা থাকে..."
+                placeholder="কালার/সাইজ বা বিশেষ কোনো নির্দেশনা..."
                 className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-emerald-500"
               />
             </div>
@@ -367,7 +368,7 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
       <div className="lg:col-span-5">
         <div className="sticky top-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
           <h2 className="text-lg font-extrabold text-slate-900">
-            অর্ডার সামারি ({items.length})
+            আপনার অর্ডার বিবরণ
           </h2>
 
           <div className="mt-4 divide-y divide-slate-100">
@@ -376,23 +377,49 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
                 key={`${item.product_id}-${item.variant || "d"}`}
                 className="flex items-center justify-between gap-3 py-3 text-sm"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={item.image}
                     alt={item.name}
-                    className="h-12 w-12 rounded-xl object-cover bg-slate-100"
+                    className="h-16 w-16 shrink-0 rounded-xl object-cover bg-slate-100"
                   />
-                  <div>
-                    <p className="font-bold text-slate-900 line-clamp-1">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 line-clamp-2">
                       {item.name}
                     </p>
-                    <p className="text-xs text-slate-500">
-                      {item.qty} × {formatBDT(item.price)}
-                      {item.variant ? ` • ${item.variant}` : ""}
-                    </p>
+                    {item.variant ? (
+                      <p className="text-xs text-slate-500">{item.variant}</p>
+                    ) : null}
+                    <div className="mt-1.5 inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateQty(
+                            item.product_id,
+                            Math.max(1, item.qty - 1),
+                            item.variant
+                          )
+                        }
+                        className="px-2 py-1 text-slate-600 hover:bg-slate-200 rounded-l-lg"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <span className="min-w-7 text-center text-xs font-extrabold">
+                        {item.qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateQty(item.product_id, item.qty + 1, item.variant)
+                        }
+                        className="px-2 py-1 text-slate-600 hover:bg-slate-200 rounded-r-lg"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <span className="font-bold text-slate-900">
+                <span className="shrink-0 font-extrabold text-slate-900">
                   {formatBDT(item.price * item.qty)}
                 </span>
               </div>
@@ -401,7 +428,7 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
 
           <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-sm">
             <div className="flex justify-between text-slate-600">
-              <span>সাবটোটাল</span>
+              <span>প্রোডাক্টের দাম</span>
               <span className="font-semibold text-slate-900">
                 {formatBDT(subtotal)}
               </span>
@@ -415,8 +442,8 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
               </span>
             </div>
             <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-extrabold text-slate-900">
-              <span>সর্বমোট</span>
-              <span className="text-xl text-emerald-700">
+              <span>সর্বমোট বিল</span>
+              <span className="text-2xl text-emerald-700">
                 {formatBDT(total)}
               </span>
             </div>
@@ -436,7 +463,7 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
             {submitting ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />
-                <span>অর্ডার প্রসেস হচ্ছে...</span>
+                <span>অর্ডার কনফার্ম হচ্ছে...</span>
               </>
             ) : (
               <>
