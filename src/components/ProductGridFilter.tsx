@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { Product } from "@/types/database";
 import { ProductCard } from "./ProductCard";
+
+const PAGE_SIZE = 24;
 
 export function ProductGridFilter({
   products,
@@ -14,13 +16,17 @@ export function ProductGridFilter({
 }) {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [query, setQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const categories = useMemo(() => {
-    const set = new Set<string>(["All"]);
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    counts.set("All", products.length);
     products.forEach((p) => {
-      if (p.category) set.add(p.category);
+      if (p.category) {
+        counts.set(p.category, (counts.get(p.category) || 0) + 1);
+      }
     });
-    return Array.from(set);
+    return Array.from(counts.entries());
   }, [products]);
 
   const filtered = useMemo(() => {
@@ -37,32 +43,41 @@ export function ProductGridFilter({
     });
   }, [products, selectedCategory, query]);
 
+  const visibleProducts = filtered.slice(0, visibleCount);
+  const hasMore = visibleCount < filtered.length;
+
   return (
     <div>
       <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2">
-          {categories.map((cat) => (
+          {categoryCounts.map(([cat, count]) => (
             <button
               key={cat}
-              onClick={() => setSelectedCategory(cat)}
+              onClick={() => {
+                setSelectedCategory(cat);
+                setVisibleCount(PAGE_SIZE);
+              }}
               className={`rounded-full px-4 py-2 text-xs font-bold transition sm:text-sm ${
                 selectedCategory === cat
                   ? "bg-slate-900 text-white shadow-sm"
                   : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
               }`}
             >
-              {cat === "All" ? "সব প্রোডাক্ট" : cat}
+              {cat === "All" ? `সব প্রোডাক্ট (${count})` : `${cat} (${count})`}
             </button>
           ))}
         </div>
 
         {showSearch ? (
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full shrink-0 sm:w-72">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setVisibleCount(PAGE_SIZE);
+              }}
               placeholder="প্রোডাক্ট খুঁজুন..."
               className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
             />
@@ -80,11 +95,29 @@ export function ProductGridFilter({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {filtered.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {visibleProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+
+          {hasMore ? (
+            <div className="mt-10 text-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-7 py-3.5 text-sm font-extrabold text-slate-900 shadow-xs transition hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800"
+              >
+                <span>
+                  আরও প্রোডাক্ট দেখুন ({visibleProducts.length} /{" "}
+                  {filtered.length})
+                </span>
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
+        </>
       )}
     </div>
   );
