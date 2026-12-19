@@ -29,11 +29,6 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
   const [deliveryArea, setDeliveryArea] = useState<
     "inside_dhaka" | "outside_dhaka"
   >("inside_dhaka");
-  const [paymentMethod, setPaymentMethod] = useState<
-    "cod" | "bkash" | "nagad"
-  >("cod");
-  const [paymentSender, setPaymentSender] = useState("");
-  const [paymentTrxId, setPaymentTrxId] = useState("");
   const [note, setNote] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -78,10 +73,6 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
       setError("অনুগ্রহ করে আপনার নাম, মোবাইল নাম্বার এবং সম্পূর্ণ ঠিকানা দিন।");
       return;
     }
-    if (paymentMethod !== "cod" && !paymentTrxId.trim()) {
-      setError("অনুগ্রহ করে পেমেন্ট Transaction ID দিন।");
-      return;
-    }
 
     setSubmitting(true);
     const orderNumber = generateOrderNumber();
@@ -99,9 +90,9 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
         delivery_charge: deliveryCharge,
         subtotal,
         total,
-        payment_method: paymentMethod,
-        payment_sender: paymentMethod === "cod" ? null : paymentSender.trim(),
-        payment_trx_id: paymentMethod === "cod" ? null : paymentTrxId.trim(),
+        payment_method: "cod",
+        payment_sender: null,
+        payment_trx_id: null,
         items: items.map((i) => ({
           product_id: i.product_id,
           name: i.name,
@@ -299,68 +290,21 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
           </div>
         </div>
 
-        {/* Payment Method */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-lg font-extrabold text-slate-900">
-            ২. পেমেন্ট মেথড
-          </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {[
-              { id: "cod", label: "Cash on Delivery", sub: "হাতে পেয়ে টাকা" },
-              { id: "bkash", label: "bKash", sub: "সেন্ড মানি" },
-              { id: "nagad", label: "Nagad", sub: "সেন্ড মানি" },
-            ].map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() =>
-                  setPaymentMethod(m.id as "cod" | "bkash" | "nagad")
-                }
-                className={`rounded-2xl border-2 p-3.5 text-left transition ${
-                  paymentMethod === m.id
-                    ? "border-emerald-600 bg-emerald-50/70"
-                    : "border-slate-200 hover:border-slate-300"
-                }`}
-              >
-                <p className="text-sm font-extrabold text-slate-900">
-                  {m.label}
-                </p>
-                <p className="text-xs text-slate-500">{m.sub}</p>
-              </button>
-            ))}
-          </div>
-
-          {paymentMethod !== "cod" ? (
-            <div className="mt-4 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-sm">
-              <p className="font-bold text-slate-800">
-                নিচের {paymentMethod === "bkash" ? "bKash" : "Nagad"} নাম্বারে{" "}
-                <span className="text-emerald-700">{formatBDT(total)}</span>{" "}
-                Send Money করুন:
-              </p>
-              <p className="font-mono text-base font-extrabold text-slate-900">
-                {paymentMethod === "bkash"
-                  ? settings.bkash_number || settings.phone
-                  : settings.nagad_number || settings.phone}
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <input
-                  type="text"
-                  value={paymentSender}
-                  onChange={(e) => setPaymentSender(e.target.value)}
-                  placeholder="যে নাম্বার থেকে পাঠিয়েছেন"
-                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
-                />
-                <input
-                  type="text"
-                  required
-                  value={paymentTrxId}
-                  onChange={(e) => setPaymentTrxId(e.target.value)}
-                  placeholder="Transaction ID (TrxID) *"
-                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
-                />
-              </div>
+        {/* Payment Method: 100% Cash on Delivery */}
+        <div className="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-xs">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white">
+              <CheckCircle2 className="h-6 w-6" />
             </div>
-          ) : null}
+            <div>
+              <h2 className="text-base font-extrabold text-emerald-950">
+                পেমেন্ট মেথড: সম্পূর্ণ ক্যাশ অন ডেলিভারি
+              </h2>
+              <p className="mt-0.5 text-xs text-emerald-800 sm:text-sm">
+                কোনো অগ্রিম টাকা দিতে হবে না — প্রোডাক্ট হাতে পেয়ে চেক করে ডেলিভারি ম্যানকে টাকা পরিশোধ করবেন।
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
