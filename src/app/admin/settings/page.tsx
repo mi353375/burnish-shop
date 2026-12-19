@@ -1,11 +1,53 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Save } from "lucide-react";
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  ExternalLink,
+  Loader2,
+  Save,
+  Zap,
+} from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import { SiteSettings } from "@/types/database";
 import { DEMO_SETTINGS } from "@/lib/demo-data";
+
+interface PixelTestResult {
+  platform: "Meta Pixel" | "TikTok Pixel";
+  pixelId: string;
+  ok: boolean;
+  message: string;
+  eventSent: string;
+  time: string;
+}
+
+function loadScript(src: string, id: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const existing = document.getElementById(id) as HTMLScriptElement | null;
+    if (existing) {
+      if (existing.dataset.loaded === "true") {
+        resolve(true);
+        return;
+      }
+      existing.remove();
+    }
+    const script = document.createElement("script");
+    script.id = id;
+    script.async = true;
+    script.src = src;
+    script.onload = () => {
+      script.dataset.loaded = "true";
+      resolve(true);
+    };
+    script.onerror = () => {
+      resolve(false);
+    };
+    document.head.appendChild(script);
+  });
+}
 
 export default function AdminSettingsPage() {
   const [form, setForm] = useState<SiteSettings>(DEMO_SETTINGS);
@@ -13,6 +55,9 @@ export default function AdminSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [testing, setTesting] = useState(false);
+  const [testResults, setTestResults] = useState<PixelTestResult[]>([]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
@@ -58,10 +103,266 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const handleTestPixelHit = async (eventType: "standard" | "purchase") => {
+    const cleanMetaId = (form.facebook_pixel_id || "").replace(/[^0-9]/g, "");
+    const cleanTiktokId = (form.tiktok_pixel_id || "").replace(
+      /[^a-zA-Z0-9_-]/g,
+      ""
+    );
+
+    if (!cleanMetaId && !cleanTiktokId) {
+      setTestResults([
+        {
+          platform: "Meta Pixel",
+          pixelId: "-",
+          ok: false,
+          message:
+            "আগে উপরের ঘরে কমপক্ষে একটি Meta Pixel ID অথবা TikTok Pixel ID বসাও!",
+          eventSent: "None",
+          time: new Date().toLocaleTimeString("en-BD"),
+        },
+      ]);
+      return;
+    }
+
+    setTesting(true);
+    const results: PixelTestResult[] = [];
+    const nowTime = new Date().toLocaleTimeString("en-BD");
+    const testOrderId = `TEST-${Date.now().toString().slice(-6)}`;
+
+    // 1. Test Meta Pixel
+    if (cleanMetaId) {
+      try {
+        const w = window as unknown as Record<string, unknown>;
+        if (typeof w.fbq !== "function") {
+          const fbqFn = function (...args: unknown[]) {
+            const fn = fbqFn as unknown as {
+              callMethod?: (...a: unknown[]) => void;
+              queue: unknown[];
+            };
+            if (fn.callMethod) {
+              fn.callMethod(...args);
+            } else {
+              fn.queue.push(args);
+            }
+          };
+          const fnMeta = fbqFn as unknown as {
+            push: unknown;
+            loaded: boolean;
+            version: string;
+            queue: unknown[];
+          };
+          fnMeta.push = fbqFn;
+          fnMeta.loaded = true;
+          fnMeta.version = "2.0";
+          fnMeta.queue = [];
+          w.fbq = fbqFn;
+          w._fbq = fbqFn;
+        }
+
+        const loaded = await loadScript(
+          "https://connect.facebook.net/en_US/fbevents.js",
+          "meta-pixel-test-script"
+        );
+
+        if (!loaded) {
+          results.push({
+            platform: "Meta Pixel",
+            pixelId: cleanMetaId,
+            ok: false,
+            message:
+              "Meta স্ক্রিপ্ট (fbevents.js) ব্লক হয়েছে! ব্রাউজারের Ad-Blocker বন্ধ করে আবার চেষ্টা করো।",
+            eventSent: "Blocked",
+            time: nowTime,
+          });
+        } else {
+          const fbq = w.fbq as (...args: unknown[]) => void;
+          fbq("init", cleanMetaId);
+          if (eventType === "purchase") {
+            fbq(
+              "track",
+              "Purchase",
+              {
+                content_ids: ["test-product-1"],
+                content_name: "Pixel Test Order",
+                content_type: "product",
+                value: 899,
+                currency: "BDT",
+                num_items: 1,
+              },
+              { eventID: testOrderId }
+            );
+          } else {
+            fbq("track", "PageView");
+            fbq("track", "ViewContent", {
+              content_ids: ["test-product-1"],
+              content_name: "Burnish-Shop Pixel Test Hit",
+              content_type: "product",
+              value: 899,
+              currency: "BDT",
+            });
+          }
+
+          results.push({
+            platform: "Meta Pixel",
+            pixelId: cleanMetaId,
+            ok: true,
+            message:
+              eventType === "purchase"
+                ? "Meta Pixel ঠিকমতো কাজ করছে! Purchase টেস্ট হিট সফলভাবে পাঠানো হয়েছে।"
+                : "Meta Pixel ঠিকমতো কাজ করছে! PageView + ViewContent টেস্ট হিট সফলভাবে পাঠানো হয়েছে।",
+            eventSent:
+              eventType === "purchase"
+                ? "Purchase (৳899)"
+                : "PageView + ViewContent",
+            time: nowTime,
+          });
+        }
+      } catch (err: unknown) {
+        results.push({
+          platform: "Meta Pixel",
+          pixelId: cleanMetaId,
+          ok: false,
+          message:
+            err instanceof Error
+              ? err.message
+              : "Meta Pixel টেস্ট ব্যর্থ হয়েছে।",
+          eventSent: "Error",
+          time: nowTime,
+        });
+      }
+    }
+
+    // 2. Test TikTok Pixel
+    if (cleanTiktokId) {
+      try {
+        const w = window as unknown as Record<string, unknown>;
+        w.TiktokAnalyticsObject = "ttq";
+        if (!w.ttq) {
+          const ttq: Record<string, unknown> & unknown[] = [] as unknown as Record<
+            string,
+            unknown
+          > &
+            unknown[];
+          const methods = [
+            "page",
+            "track",
+            "identify",
+            "instances",
+            "debug",
+            "on",
+            "off",
+            "once",
+            "ready",
+            "alias",
+            "group",
+          ];
+          methods.forEach((m) => {
+            ttq[m] = (...args: unknown[]) => {
+              ttq.push([m, ...args]);
+            };
+          });
+          w.ttq = ttq;
+        }
+
+        const loaded = await loadScript(
+          `https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=${cleanTiktokId}&lib=ttq`,
+          `tiktok-pixel-test-script-${cleanTiktokId}`
+        );
+
+        if (!loaded) {
+          results.push({
+            platform: "TikTok Pixel",
+            pixelId: cleanTiktokId,
+            ok: false,
+            message:
+              "TikTok স্ক্রিপ্ট ব্লক হয়েছে! Ad-Blocker বন্ধ করো অথবা TikTok Pixel ID সঠিক কিনা চেক করো।",
+            eventSent: "Blocked",
+            time: nowTime,
+          });
+        } else {
+          const ttq = w.ttq as {
+            page?: () => void;
+            track?: (
+              ev: string,
+              payload?: Record<string, unknown>,
+              opts?: Record<string, unknown>
+            ) => void;
+          };
+
+          if (eventType === "purchase") {
+            ttq.track?.(
+              "CompletePayment",
+              {
+                contents: [
+                  {
+                    content_id: "test-product-1",
+                    content_type: "product",
+                    content_name: "Pixel Test Order",
+                    quantity: 1,
+                    price: 899,
+                  },
+                ],
+                value: 899,
+                currency: "BDT",
+              },
+              { event_id: testOrderId }
+            );
+          } else {
+            ttq.page?.();
+            ttq.track?.("ViewContent", {
+              contents: [
+                {
+                  content_id: "test-product-1",
+                  content_type: "product",
+                  content_name: "Burnish-Shop Pixel Test Hit",
+                  quantity: 1,
+                  price: 899,
+                },
+              ],
+              value: 899,
+              currency: "BDT",
+            });
+          }
+
+          results.push({
+            platform: "TikTok Pixel",
+            pixelId: cleanTiktokId,
+            ok: true,
+            message:
+              eventType === "purchase"
+                ? "TikTok Pixel ঠিকমতো কাজ করছে! CompletePayment টেস্ট হিট সফলভাবে পাঠানো হয়েছে।"
+                : "TikTok Pixel ঠিকমতো কাজ করছে! PageView + ViewContent টেস্ট হিট সফলভাবে পাঠানো হয়েছে।",
+            eventSent:
+              eventType === "purchase"
+                ? "CompletePayment (৳899)"
+                : "PageView + ViewContent",
+            time: nowTime,
+          });
+        }
+      } catch (err: unknown) {
+        results.push({
+          platform: "TikTok Pixel",
+          pixelId: cleanTiktokId,
+          ok: false,
+          message:
+            err instanceof Error
+              ? err.message
+              : "TikTok Pixel টেস্ট ব্যর্থ হয়েছে।",
+          eventSent: "Error",
+          time: nowTime,
+        });
+      }
+    }
+
+    setTestResults(results);
+    setTesting(false);
+  };
+
   return (
     <AdminShell
       title="শপ সেটিংস"
-      subtitle="শপের নাম, ফোন, WhatsApp, ডেলিভারি চার্জ, bKash/Nagad, Meta ও TikTok Pixel সেটআপ করো"
+      subtitle="শপের নাম, ফোন, WhatsApp, ডেলিভারি চার্জ, Meta ও TikTok Pixel সেটআপ করো"
     >
       {loading ? (
         <div className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500">
@@ -186,37 +487,7 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                bKash নাম্বার (Personal / Merchant)
-              </label>
-              <input
-                type="text"
-                value={form.bkash_number}
-                onChange={(e) =>
-                  setForm({ ...form, bkash_number: e.target.value })
-                }
-                placeholder="01XXXXXXXXX"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Nagad নাম্বার
-              </label>
-              <input
-                type="text"
-                value={form.nagad_number}
-                onChange={(e) =>
-                  setForm({ ...form, nagad_number: e.target.value })
-                }
-                placeholder="01XXXXXXXXX"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
-              />
-            </div>
-          </div>
-
+          {/* Meta & TikTok Pixel + Live Pixel Hit Tester */}
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -226,7 +497,8 @@ export default function AdminSettingsPage() {
                 <p className="text-xs text-slate-600">
                   এখানে Pixel ID বসিয়ে সেভ করলেই স্টোর এবং সব ল্যান্ডিং পেজে{" "}
                   <span className="font-mono font-semibold">
-                    PageView, ViewContent, AddToCart, InitiateCheckout, Purchase / CompletePayment
+                    PageView, ViewContent, AddToCart, InitiateCheckout, Purchase
+                    / CompletePayment
                   </span>{" "}
                   অটোমেটিক ট্র্যাক হবে।
                 </p>
@@ -283,6 +555,93 @@ export default function AdminSettingsPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm outline-none focus:border-emerald-500"
                 />
               </div>
+            </div>
+
+            {/* Pixel Hit Test Buttons */}
+            <div className="rounded-xl border border-emerald-200/80 bg-white p-4 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800">
+                <Activity className="h-4 w-4 text-emerald-600" />
+                <span>
+                  পিক্সেল কাজ করছে কিনা এখনই চেক করো (Live Pixel Hit Test)
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  disabled={testing}
+                  onClick={() => handleTestPixelHit("standard")}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {testing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Zap className="h-3.5 w-3.5 text-amber-400" />
+                  )}
+                  <span>পিক্সেল হিট টেস্ট করুন (PageView + ViewContent)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={testing}
+                  onClick={() => handleTestPixelHit("purchase")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
+                >
+                  <Zap className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>টেস্ট Purchase হিট পাঠান</span>
+                </button>
+
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  <span>লাইভ সাইট খুলুন</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+
+              {testResults.length > 0 ? (
+                <div className="space-y-2 pt-1">
+                  {testResults.map((res, idx) => (
+                    <div
+                      key={idx}
+                      className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs ${
+                        res.ok
+                          ? "border-emerald-200 bg-emerald-50/80 text-emerald-950"
+                          : "border-rose-200 bg-rose-50 text-rose-900"
+                      }`}
+                    >
+                      {res.ok ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                      ) : (
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      )}
+                      <div className="flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-extrabold">
+                            {res.platform}{" "}
+                            <span className="font-mono font-normal opacity-80">
+                              ({res.pixelId})
+                            </span>
+                          </span>
+                          <span className="font-mono text-[11px] opacity-75">
+                            {res.eventSent} • {res.time}
+                          </span>
+                        </div>
+                        <p className="mt-0.5">{res.message}</p>
+                      </div>
+                    </div>
+                  ))}
+                  <p className="text-[11px] text-slate-500">
+                    টিপস: হিট করার সাথে সাথে Meta / TikTok Events Manager-এর{" "}
+                    <strong>Test Events</strong> ট্যাবে অথবা Chrome{" "}
+                    <strong>Meta / TikTok Pixel Helper</strong> এক্সটেনশনেও
+                    লাইভ ইভেন্টটি দেখতে পাবে!
+                  </p>
+                </div>
+              ) : null}
             </div>
           </div>
 
