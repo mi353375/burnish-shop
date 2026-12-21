@@ -221,6 +221,7 @@ export function LandingPageEditor({
           .insert(payload);
         if (insErr) throw insErr;
       }
+      fetch("/api/revalidate", { method: "POST" }).catch(() => {});
       router.push("/admin/landing-pages");
       router.refresh();
     } catch (err: unknown) {

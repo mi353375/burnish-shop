@@ -8,7 +8,7 @@ import { FlashSaleTimer } from "@/components/FlashSaleTimer";
 import { HeroProductSlider } from "@/components/HeroProductSlider";
 import { HomeCatalogSection } from "@/components/HomeCatalogSection";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export default async function HomePage() {
   const [{ settings }, { products }] = await Promise.all([

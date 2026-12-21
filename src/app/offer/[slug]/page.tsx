@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getLandingPageBySlug, getSiteSettings } from "@/lib/data";
 import { LandingPageView } from "@/components/LandingPageView";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export async function generateMetadata({
   params,

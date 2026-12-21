@@ -94,6 +94,7 @@ export default function AdminSettingsPage() {
         updated_at: new Date().toISOString(),
       });
       if (upsertErr) throw upsertErr;
+      fetch("/api/revalidate", { method: "POST" }).catch(() => {});
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err: unknown) {

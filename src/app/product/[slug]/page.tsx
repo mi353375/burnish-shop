@@ -6,7 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ProductDetailClient } from "@/components/ProductDetailClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export default async function ProductDetailPage({
   params,

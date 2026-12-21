@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Flame, Sparkles, Tag } from "lucide-react";
 import {
-  getActiveProducts,
+  getHotOfferProducts,
   getPublishedLandingPages,
   getSiteSettings,
 } from "@/lib/data";
@@ -11,25 +11,14 @@ import { ProductCard } from "@/components/ProductCard";
 import { FlashSaleTimer } from "@/components/FlashSaleTimer";
 import { formatBDT, getDiscountPercent } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export default async function HotOffersPage() {
-  const [{ settings }, { products }, landingPages] = await Promise.all([
+  const [{ settings }, displayProducts, landingPages] = await Promise.all([
     getSiteSettings(),
-    getActiveProducts(),
+    getHotOfferProducts(),
     getPublishedLandingPages(),
   ]);
-
-  // Pick discounted / featured Hot Offer products (up to 12, prioritizing our 10 Hot Offers)
-  const hotProducts = products
-    .filter(
-      (p) =>
-        (p.compare_price && p.compare_price > p.price) || p.is_featured
-    )
-    .slice(0, 12);
-
-  const displayProducts =
-    hotProducts.length > 0 ? hotProducts : products.slice(0, 10);
 
   return (
     <div className="flex min-h-screen flex-col">

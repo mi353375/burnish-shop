@@ -175,6 +175,7 @@ export default function AdminProductsPage() {
         if (insErr) throw insErr;
       }
       setModalOpen(false);
+      fetch("/api/revalidate", { method: "POST" }).catch(() => {});
       await loadProducts();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "সেভ করতে সমস্যা হয়েছে।");
@@ -187,6 +188,7 @@ export default function AdminProductsPage() {
     if (!confirm("এই প্রোডাক্টটি কি ডিলিট করতে চাও?")) return;
     const supabase = getSupabaseBrowser();
     await supabase.from("products").delete().eq("id", id);
+    fetch("/api/revalidate", { method: "POST" }).catch(() => {});
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 

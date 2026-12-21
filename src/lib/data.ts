@@ -2,6 +2,19 @@ import { createSupabaseServer, isSupabaseConfigured } from "./supabase";
 import { DEMO_LANDING_PAGES, DEMO_PRODUCTS, DEMO_SETTINGS } from "./demo-data";
 import { LandingPage, Product, SiteSettings } from "@/types/database";
 
+const CARD_COLUMNS =
+  "id, name, slug, category, price, compare_price, stock, images, variants, is_featured, is_active";
+
+function normalizeProduct(p: Record<string, unknown>): Product {
+  return {
+    ...(p as unknown as Product),
+    short_description: (p.short_description as string) || "",
+    description: (p.description as string) || "",
+    images: Array.isArray(p.images) ? (p.images as string[]) : [],
+    variants: Array.isArray(p.variants) ? (p.variants as string[]) : [],
+  };
+}
+
 export async function getSiteSettings(): Promise<{
   settings: SiteSettings;
   isLiveDb: boolean;
@@ -45,7 +58,7 @@ export async function getActiveProducts(): Promise<{
     const supabase = createSupabaseServer();
     const { data, error } = await supabase
       .from("products")
-      .select("*")
+      .select(CARD_COLUMNS)
       .eq("is_active", true)
       .order("is_featured", { ascending: false })
       .order("created_at", { ascending: false });
@@ -54,15 +67,37 @@ export async function getActiveProducts(): Promise<{
       return { products: DEMO_PRODUCTS, isLiveDb: false };
     }
     return {
-      products: (data || []).map((p) => ({
-        ...p,
-        images: Array.isArray(p.images) ? p.images : [],
-        variants: Array.isArray(p.variants) ? p.variants : [],
-      })) as Product[],
+      products: (data || []).map((p) =>
+        normalizeProduct(p as Record<string, unknown>)
+      ),
       isLiveDb: true,
     };
   } catch {
     return { products: DEMO_PRODUCTS, isLiveDb: false };
+  }
+}
+
+export async function getHotOfferProducts(): Promise<Product[]> {
+  if (!isSupabaseConfigured) {
+    return DEMO_PRODUCTS.filter((p) => p.is_featured);
+  }
+  try {
+    const supabase = createSupabaseServer();
+    const { data, error } = await supabase
+      .from("products")
+      .select(CARD_COLUMNS)
+      .eq("is_active", true)
+      .eq("is_featured", true)
+      .order("created_at", { ascending: false })
+      .limit(12);
+
+    if (error || !data || data.length === 0) {
+      const fallback = await getActiveProducts();
+      return fallback.products.slice(0, 10);
+    }
+    return data.map((p) => normalizeProduct(p as Record<string, unknown>));
+  } catch {
+    return DEMO_PRODUCTS;
   }
 }
 
@@ -83,11 +118,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
       return DEMO_PRODUCTS.find((p) => p.slug === slug) || null;
     }
     if (!data) return null;
-    return {
-      ...data,
-      images: Array.isArray(data.images) ? data.images : [],
-      variants: Array.isArray(data.variants) ? data.variants : [],
-    } as Product;
+    return normalizeProduct(data as Record<string, unknown>);
   } catch {
     return DEMO_PRODUCTS.find((p) => p.slug === slug) || null;
   }
@@ -101,7 +132,9 @@ export async function getPublishedLandingPages(): Promise<LandingPage[]> {
     const supabase = createSupabaseServer();
     const { data, error } = await supabase
       .from("landing_pages")
-      .select("*")
+      .select(
+        "id, title, slug, hero_badge, hero_headline, hero_image, offer_price, regular_price, is_published"
+      )
       .eq("is_published", true)
       .order("created_at", { ascending: false });
 

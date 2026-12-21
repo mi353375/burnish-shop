@@ -3,7 +3,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ProductGridFilter } from "@/components/ProductGridFilter";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export default async function ShopPage() {
   const [{ settings }, { products }] = await Promise.all([

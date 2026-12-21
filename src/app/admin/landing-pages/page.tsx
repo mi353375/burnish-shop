@@ -51,6 +51,7 @@ export default function AdminLandingPagesList() {
       .update({ is_published: !page.is_published })
       .eq("id", page.id);
     if (!error) {
+      fetch("/api/revalidate", { method: "POST" }).catch(() => {});
       setPages((prev) =>
         prev.map((p) =>
           p.id === page.id ? { ...p, is_published: !p.is_published } : p
@@ -63,6 +64,7 @@ export default function AdminLandingPagesList() {
     if (!confirm("এই ল্যান্ডিং পেজটি কি মুছে ফেলতে চাও?")) return;
     const supabase = getSupabaseBrowser();
     await supabase.from("landing_pages").delete().eq("id", id);
+    fetch("/api/revalidate", { method: "POST" }).catch(() => {});
     setPages((prev) => prev.filter((p) => p.id !== id));
   };
 

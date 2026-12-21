@@ -177,6 +177,8 @@ export function HeroProductSlider({
                     key={current.id}
                     src={current.images[0]}
                     alt={current.name}
+                    fetchPriority="high"
+                    decoding="async"
                     className="aspect-[4/3] w-full rounded-2xl object-cover shadow-md transition-all duration-500 sm:aspect-[5/4]"
                   />
                 </Link>

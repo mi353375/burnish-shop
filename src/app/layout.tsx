@@ -5,7 +5,7 @@ import { CartProvider } from "@/components/CartContext";
 import { TrackingPixels } from "@/components/TrackingPixels";
 import { getSiteSettings } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 const hindSiliguri = Hind_Siliguri({
   subsets: ["bengali", "latin"],
@@ -38,6 +38,12 @@ export default async function RootLayout({
 
   return (
     <html lang="bn" className={`${hindSiliguri.variable} ${jakarta.variable}`}>
+      <head>
+        <link rel="preconnect" href="https://store.newshopbdwholesale.com" />
+        <link rel="dns-prefetch" href="https://store.newshopbdwholesale.com" />
+        <link rel="preconnect" href="https://afwcvzpiwcxebedwoduc.supabase.co" />
+        <link rel="dns-prefetch" href="https://afwcvzpiwcxebedwoduc.supabase.co" />
+      </head>
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
         <TrackingPixels
           metaPixelId={settings.facebook_pixel_id}
