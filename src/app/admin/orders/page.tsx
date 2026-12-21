@@ -194,7 +194,10 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const sendToSteadfast = async (orderIds: string[]) => {
+  const sendToCourier = async (
+    courier: "pathao" | "steadfast",
+    orderIds: string[]
+  ) => {
     if (orderIds.length === 0) return;
     const supabase = getSupabaseBrowser();
     const { data: sessionData } = await supabase.auth.getSession();
@@ -210,8 +213,10 @@ export default function AdminOrdersPage() {
       return next;
     });
 
+    const label = courier === "pathao" ? "Pathao" : "Steadfast";
+
     try {
-      const res = await fetch("/api/courier/steadfast", {
+      const res = await fetch(`/api/courier/${courier}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -224,12 +229,12 @@ export default function AdminOrdersPage() {
         const firstErr =
           data.message ||
           data.results?.find((r: { ok: boolean }) => !r.ok)?.message ||
-          "Steadfast কুরিয়ারে পাঠানো যায়নি।";
+          `${label} কুরিয়ারে পাঠানো যায়নি।`;
         showNotice("error", firstErr);
       } else {
         showNotice(
           "success",
-          `${data.success_count}/${data.total}টি অর্ডার সফলভাবে Steadfast কুরিয়ারে পাঠানো হয়েছে!`
+          `${data.success_count}/${data.total}টি অর্ডার সফলভাবে ${label} কুরিয়ারে পাঠানো হয়েছে!`
         );
         await loadAll();
       }
@@ -247,17 +252,22 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const checkSteadfastStatus = async (order: Order) => {
+  const checkCourierStatus = async (order: Order) => {
     if (!order.courier_consignment_id) return;
     const supabase = getSupabaseBrowser();
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
     if (!token) return;
 
+    const courierSlug =
+      (order.courier_name || "").toLowerCase() === "steadfast"
+        ? "steadfast"
+        : "pathao";
+
     setCheckingCid(order.id);
     try {
       const res = await fetch(
-        `/api/courier/steadfast?consignment_id=${encodeURIComponent(
+        `/api/courier/${courierSlug}?consignment_id=${encodeURIComponent(
           order.courier_consignment_id
         )}&order_id=${encodeURIComponent(order.id)}`,
         { headers: { Authorization: `Bearer ${token}` } }
@@ -277,7 +287,7 @@ export default function AdminOrdersPage() {
         );
         showNotice(
           "success",
-          `অর্ডার ${order.order_number} কুরিয়ার স্ট্যাটাস: ${data.delivery_status}`
+          `অর্ডার ${order.order_number} (${order.courier_name || "Pathao"}) স্ট্যাটাস: ${data.delivery_status}`
         );
       } else {
         showNotice("error", data.message || "স্ট্যাটাস আনা যায়নি।");
@@ -410,9 +420,14 @@ export default function AdminOrdersPage() {
     })<br/>
     ${
       order.courier_consignment_id
-        ? `<strong>Steadfast Consignment:</strong> #${escapeHtml(
+        ? `<strong>${escapeHtml(order.courier_name || "Pathao")} Consignment:</strong> #${escapeHtml(
             order.courier_consignment_id
-          )} | Tracking: ${escapeHtml(order.courier_tracking_code || "-")}<br/>`
+          )}${
+            order.courier_tracking_code &&
+            order.courier_tracking_code !== order.courier_consignment_id
+              ? ` | Tracking: ${escapeHtml(order.courier_tracking_code)}`
+              : ""
+          }<br/>`
         : ""
     }
     ${order.note ? `<strong>Note:</strong> ${escapeHtml(order.note)}` : ""}
@@ -460,7 +475,7 @@ export default function AdminOrdersPage() {
   return (
     <AdminShell
       title="প্রো অর্ডার ম্যানেজমেন্ট"
-      subtitle="অর্ডার, ইনকমপ্লিট লিড, ১-ক্লিক Steadfast কুরিয়ার ডিসপ্যাচ ও ইনভয়েস প্রিন্ট"
+      subtitle="অর্ডার, ইনকমপ্লিট লিড, ১-ক্লিক Pathao (Primary) ও Steadfast কুরিয়ার ডিসপ্যাচ এবং ইনভয়েস প্রিন্ট"
       action={
         <div className="flex items-center gap-2">
           <Link
@@ -634,11 +649,23 @@ export default function AdminOrdersPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendToSteadfast(Array.from(selectedIds))}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
+                  onClick={() =>
+                    sendToCourier("pathao", Array.from(selectedIds))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-rose-700"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  <span>সিলেক্টেড সব Steadfast কুরিয়ারে পাঠান</span>
+                  <span>সিলেক্টেড সব Pathao-তে পাঠান (Primary)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    sendToCourier("steadfast", Array.from(selectedIds))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <Truck className="h-3.5 w-3.5" />
+                  <span>Steadfast</span>
                 </button>
               </div>
             </div>
@@ -843,26 +870,49 @@ export default function AdminOrdersPage() {
                         </div>
 
                         {order.courier_consignment_id ? (
-                          <div className="space-y-2 rounded-xl border border-purple-200 bg-purple-50/70 p-2.5 text-xs">
+                          <div
+                            className={`space-y-2 rounded-xl border p-2.5 text-xs ${
+                              (order.courier_name || "").toLowerCase() ===
+                              "pathao"
+                                ? "border-rose-200 bg-rose-50/70"
+                                : "border-purple-200 bg-purple-50/70"
+                            }`}
+                          >
                             <div className="flex items-center justify-between">
-                              <span className="font-extrabold text-purple-900">
-                                🚚 {order.courier_name || "Steadfast"}
+                              <span
+                                className={`font-extrabold ${
+                                  (order.courier_name || "").toLowerCase() ===
+                                  "pathao"
+                                    ? "text-rose-900"
+                                    : "text-purple-900"
+                                }`}
+                              >
+                                🚚 {order.courier_name || "Pathao"}
                               </span>
-                              <span className="rounded-full bg-purple-200 px-2 py-0.5 text-[10px] font-extrabold uppercase text-purple-900">
-                                {order.courier_status || "in_review"}
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                                  (order.courier_name || "").toLowerCase() ===
+                                  "pathao"
+                                    ? "bg-rose-200 text-rose-900"
+                                    : "bg-purple-200 text-purple-900"
+                                }`}
+                              >
+                                {order.courier_status || "Pending"}
                               </span>
                             </div>
-                            <p className="font-mono text-[11px] text-purple-800">
+                            <p className="font-mono text-[11px] text-slate-700">
                               CID: #{order.courier_consignment_id}
-                              {order.courier_tracking_code
+                              {order.courier_tracking_code &&
+                              order.courier_tracking_code !==
+                                order.courier_consignment_id
                                 ? ` • Track: ${order.courier_tracking_code}`
                                 : ""}
                             </p>
                             <button
                               type="button"
                               disabled={checkingCid === order.id}
-                              onClick={() => checkSteadfastStatus(order)}
-                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-purple-800 ring-1 ring-purple-200 hover:bg-purple-100"
+                              onClick={() => checkCourierStatus(order)}
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-100"
                             >
                               {checkingCid === order.id ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -873,21 +923,35 @@ export default function AdminOrdersPage() {
                             </button>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            disabled={
-                              isSending || order.status === "cancelled"
-                            }
-                            onClick={() => sendToSteadfast([order.id])}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
-                          >
-                            {isSending ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Truck className="h-4 w-4" />
-                            )}
-                            <span>Steadfast কুরিয়ারে পাঠান</span>
-                          </button>
+                          <div className="space-y-2">
+                            <button
+                              type="button"
+                              disabled={
+                                isSending || order.status === "cancelled"
+                              }
+                              onClick={() => sendToCourier("pathao", [order.id])}
+                              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
+                            >
+                              {isSending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Truck className="h-4 w-4" />
+                              )}
+                              <span>Pathao কুরিয়ারে পাঠান (Primary)</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                isSending || order.status === "cancelled"
+                              }
+                              onClick={() =>
+                                sendToCourier("steadfast", [order.id])
+                              }
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                            >
+                              <span>অথবা Steadfast-এ পাঠান</span>
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>

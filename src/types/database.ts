@@ -19,6 +19,13 @@ export interface SiteSettings {
 
 export interface AdminIntegrations {
   id: number;
+  primary_courier: "pathao" | "steadfast";
+  pathao_client_id: string;
+  pathao_client_secret: string;
+  pathao_username: string;
+  pathao_password: string;
+  pathao_store_id: string;
+  pathao_base_url: string;
   steadfast_api_key: string;
   steadfast_secret_key: string;
   steadfast_base_url: string;

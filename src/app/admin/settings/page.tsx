@@ -55,10 +55,23 @@ export default function AdminSettingsPage() {
   const [form, setForm] = useState<SiteSettings>(DEMO_SETTINGS);
   const [integrations, setIntegrations] = useState<AdminIntegrations>({
     id: 1,
+    primary_courier: "pathao",
+    pathao_client_id: "",
+    pathao_client_secret: "",
+    pathao_username: "",
+    pathao_password: "",
+    pathao_store_id: "",
+    pathao_base_url: "https://api-hermes.pathao.com",
     steadfast_api_key: "",
     steadfast_secret_key: "",
     steadfast_base_url: "https://portal.packzy.com/api/v1",
   });
+  const [testingPathao, setTestingPathao] = useState(false);
+  const [pathaoTestMsg, setPathaoTestMsg] = useState<{
+    ok: boolean;
+    text: string;
+    stores?: { store_id: number; store_name: string }[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -87,6 +100,15 @@ export default function AdminSettingsPage() {
       if (intRes.data) {
         setIntegrations({
           id: 1,
+          primary_courier:
+            intRes.data.primary_courier === "steadfast" ? "steadfast" : "pathao",
+          pathao_client_id: intRes.data.pathao_client_id || "",
+          pathao_client_secret: intRes.data.pathao_client_secret || "",
+          pathao_username: intRes.data.pathao_username || "",
+          pathao_password: intRes.data.pathao_password || "",
+          pathao_store_id: intRes.data.pathao_store_id || "",
+          pathao_base_url:
+            intRes.data.pathao_base_url || "https://api-hermes.pathao.com",
           steadfast_api_key: intRes.data.steadfast_api_key || "",
           steadfast_secret_key: intRes.data.steadfast_secret_key || "",
           steadfast_base_url:
@@ -119,6 +141,15 @@ export default function AdminSettingsPage() {
         }),
         supabase.from("admin_integrations").upsert({
           id: 1,
+          primary_courier: integrations.primary_courier || "pathao",
+          pathao_client_id: integrations.pathao_client_id.trim(),
+          pathao_client_secret: integrations.pathao_client_secret.trim(),
+          pathao_username: integrations.pathao_username.trim(),
+          pathao_password: integrations.pathao_password.trim(),
+          pathao_store_id: integrations.pathao_store_id.trim(),
+          pathao_base_url:
+            integrations.pathao_base_url.trim() ||
+            "https://api-hermes.pathao.com",
           steadfast_api_key: integrations.steadfast_api_key.trim(),
           steadfast_secret_key: integrations.steadfast_secret_key.trim(),
           steadfast_base_url:
@@ -136,6 +167,65 @@ export default function AdminSettingsPage() {
       setError(err instanceof Error ? err.message : "সেভ করা যায়নি।");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestPathao = async () => {
+    setTestingPathao(true);
+    setPathaoTestMsg(null);
+    try {
+      const supabase = getSupabaseBrowser();
+      // Save Pathao credentials first so server route reads the latest values
+      await supabase.from("admin_integrations").upsert({
+        id: 1,
+        primary_courier: integrations.primary_courier || "pathao",
+        pathao_client_id: integrations.pathao_client_id.trim(),
+        pathao_client_secret: integrations.pathao_client_secret.trim(),
+        pathao_username: integrations.pathao_username.trim(),
+        pathao_password: integrations.pathao_password.trim(),
+        pathao_store_id: integrations.pathao_store_id.trim(),
+        pathao_base_url:
+          integrations.pathao_base_url.trim() || "https://api-hermes.pathao.com",
+        steadfast_api_key: integrations.steadfast_api_key.trim(),
+        steadfast_secret_key: integrations.steadfast_secret_key.trim(),
+        steadfast_base_url:
+          integrations.steadfast_base_url.trim() ||
+          "https://portal.packzy.com/api/v1",
+        updated_at: new Date().toISOString(),
+      });
+
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch("/api/courier/pathao?action=stores", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        const firstStore = data.stores?.[0];
+        if (firstStore?.store_id && !integrations.pathao_store_id) {
+          setIntegrations((prev) => ({
+            ...prev,
+            pathao_store_id: String(firstStore.store_id),
+          }));
+        }
+        setPathaoTestMsg({
+          ok: true,
+          text: `Pathao কানেক্ট হয়েছে! ${data.message}`,
+          stores: data.stores || [],
+        });
+      } else {
+        setPathaoTestMsg({
+          ok: false,
+          text: data.message || "Pathao কানেকশন ব্যর্থ হয়েছে।",
+        });
+      }
+    } catch (err: unknown) {
+      setPathaoTestMsg({
+        ok: false,
+        text: err instanceof Error ? err.message : "Error",
+      });
+    } finally {
+      setTestingPathao(false);
     }
   };
 
@@ -582,19 +672,198 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          {/* Steadfast Courier API Integration (Private) */}
-          <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-5 space-y-4">
+          {/* PRIMARY COURIER: Pathao Courier API Integration */}
+          <div className="rounded-2xl border-2 border-rose-200 bg-rose-50/40 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white">
+                  <Truck className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      Pathao Courier API (অটো ডিসপ্যাচ)
+                    </h3>
+                    <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                      Primary Courier
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    Pathao Merchant Portal → Developer API থেকে Client ID,
+                    Client Secret ও তোমার Pathao লগইন ইমেইল/পাসওয়ার্ড বসাও।
+                    (Store ID খালি রাখলেও অটো ডিটেক্ট হবে!)
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  integrations.pathao_client_id?.trim() &&
+                  integrations.pathao_client_secret?.trim() &&
+                  integrations.pathao_username?.trim()
+                    ? "bg-emerald-600 text-white"
+                    : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                {integrations.pathao_client_id?.trim() &&
+                integrations.pathao_client_secret?.trim() &&
+                integrations.pathao_username?.trim()
+                  ? "Connected"
+                  : "Not Set"}
+              </span>
+            </div>
+
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Pathao Client ID *
+                </label>
+                <input
+                  type="text"
+                  value={integrations.pathao_client_id}
+                  onChange={(e) =>
+                    setIntegrations({
+                      ...integrations,
+                      pathao_client_id: e.target.value,
+                    })
+                  }
+                  placeholder="Client ID..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-xs outline-none focus:border-rose-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Pathao Client Secret *
+                </label>
+                <input
+                  type="password"
+                  value={integrations.pathao_client_secret}
+                  onChange={(e) =>
+                    setIntegrations({
+                      ...integrations,
+                      pathao_client_secret: e.target.value,
+                    })
+                  }
+                  placeholder="Client Secret..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-xs outline-none focus:border-rose-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Pathao Merchant Email (Username) *
+                </label>
+                <input
+                  type="text"
+                  value={integrations.pathao_username}
+                  onChange={(e) =>
+                    setIntegrations({
+                      ...integrations,
+                      pathao_username: e.target.value,
+                    })
+                  }
+                  placeholder="merchant@example.com"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-rose-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Pathao Merchant Password *
+                </label>
+                <input
+                  type="password"
+                  value={integrations.pathao_password}
+                  onChange={(e) =>
+                    setIntegrations({
+                      ...integrations,
+                      pathao_password: e.target.value,
+                    })
+                  }
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-rose-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Pathao Store ID (ঐচ্ছিক — অটো আসবে)
+                </label>
+                <input
+                  type="text"
+                  value={integrations.pathao_store_id}
+                  onChange={(e) =>
+                    setIntegrations({
+                      ...integrations,
+                      pathao_store_id: e.target.value,
+                    })
+                  }
+                  placeholder="যেমন: 123456"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-xs outline-none focus:border-rose-500"
+                />
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  disabled={testingPathao}
+                  onClick={handleTestPathao}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {testingPathao ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Zap className="h-3.5 w-3.5 text-amber-300" />
+                  )}
+                  <span>Pathao টেস্ট ও Store ID আনুন</span>
+                </button>
+              </div>
+            </div>
+
+            {pathaoTestMsg ? (
+              <div
+                className={`rounded-xl border p-3 text-xs ${
+                  pathaoTestMsg.ok
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-rose-200 bg-rose-50 text-rose-800"
+                }`}
+              >
+                <p className="font-bold">{pathaoTestMsg.text}</p>
+                {pathaoTestMsg.stores && pathaoTestMsg.stores.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {pathaoTestMsg.stores.map((st) => (
+                      <button
+                        key={st.store_id}
+                        type="button"
+                        onClick={() =>
+                          setIntegrations((prev) => ({
+                            ...prev,
+                            pathao_store_id: String(st.store_id),
+                          }))
+                        }
+                        className="rounded-lg bg-white px-2.5 py-1 font-mono text-[11px] font-bold text-slate-800 ring-1 ring-emerald-300 hover:bg-emerald-100"
+                      >
+                        {st.store_name} (#{st.store_id})
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          {/* SECONDARY COURIER: Steadfast Courier API Integration (Private) */}
+          <div className="rounded-2xl border border-purple-200 bg-purple-50/40 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Truck className="h-5 w-5 text-purple-600" />
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Steadfast কুরিয়ার অটো ডিসপ্যাচ (API Setup)
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      Steadfast কুরিয়ার API
+                    </h3>
+                    <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                      Secondary
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-600">
-                    Steadfast Merchant Portal → More → API থেকে Api-Key ও
-                    Secret-Key এখানে বসালেই অর্ডার প্যানেল থেকে ১ ক্লিকে পার্সেল
-                    পাঠাতে পারবে। (কীগুলো সম্পূর্ণ গোপন ও শুধু অ্যাডমিনের জন্য সুরক্ষিত!)
+                    বিকল্প কুরিয়ার হিসেবে Steadfast ব্যবহার করতে চাইলে Api-Key ও
+                    Secret-Key বসাও।
                   </p>
                 </div>
               </div>
