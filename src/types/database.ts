@@ -12,6 +12,16 @@ export interface SiteSettings {
   nagad_number: string;
   facebook_pixel_id: string;
   tiktok_pixel_id: string;
+  block_duplicate_orders: boolean;
+  duplicate_block_hours: number;
+  updated_at?: string;
+}
+
+export interface AdminIntegrations {
+  id: number;
+  steadfast_api_key: string;
+  steadfast_secret_key: string;
+  steadfast_base_url: string;
   updated_at?: string;
 }
 
@@ -112,6 +122,7 @@ export interface Order {
   customer_name: string;
   customer_phone: string;
   customer_address: string;
+  customer_ip: string | null;
   delivery_area: "inside_dhaka" | "outside_dhaka";
   delivery_charge: number;
   subtotal: number;
@@ -122,8 +133,31 @@ export interface Order {
   items: OrderItem[];
   note: string | null;
   status: OrderStatus;
+  courier_name: string | null;
+  courier_consignment_id: string | null;
+  courier_tracking_code: string | null;
+  courier_status: string | null;
   created_at: string;
   updated_at?: string;
+}
+
+export interface IncompleteOrder {
+  id: string;
+  session_key: string;
+  source: "store" | "landing_page";
+  landing_page_slug: string | null;
+  customer_name: string;
+  customer_phone: string;
+  customer_address: string;
+  customer_ip: string | null;
+  delivery_area: "inside_dhaka" | "outside_dhaka";
+  subtotal: number;
+  total: number;
+  items: OrderItem[];
+  note: string | null;
+  status: "incomplete" | "contacted" | "converted";
+  created_at: string;
+  updated_at: string;
 }
 
 export interface CartItem {

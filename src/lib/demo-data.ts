@@ -15,6 +15,8 @@ export const DEMO_SETTINGS: SiteSettings = {
   nagad_number: "01700-000000",
   facebook_pixel_id: "",
   tiktok_pixel_id: "",
+  block_duplicate_orders: true,
+  duplicate_block_hours: 24,
 };
 
 export const DEMO_PRODUCTS: Product[] = [

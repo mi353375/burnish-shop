@@ -135,6 +135,10 @@ export function LandingPageView({
     total: number;
   } | null>(null);
 
+  const sessionKeyRef = useRef<string>(
+    `lp-${page.slug}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  );
+
   useEffect(() => {
     const timer = setInterval(() => {
       setSecondsLeft((s) => (s > 0 ? s - 1 : 3600));
@@ -174,6 +178,56 @@ export function LandingPageView({
   const subtotal = activePkg.price;
   const total = subtotal + deliveryCharge;
 
+  // Silent Incomplete Order Capture on Landing Page
+  useEffect(() => {
+    const phoneDigits = phone.replace(/[^0-9]/g, "");
+    if (phoneDigits.length < 10 || successOrder) return;
+    const timer = setTimeout(() => {
+      fetch("/api/incomplete-orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_key: sessionKeyRef.current,
+          source: "landing_page",
+          landing_page_slug: page.slug,
+          customer_name: name.trim(),
+          customer_phone: phone.trim(),
+          customer_address: address.trim(),
+          delivery_area: deliveryArea,
+          subtotal,
+          total,
+          items: [
+            {
+              product_id: page.product_id || undefined,
+              name: `${page.title} — ${activePkg.label}`,
+              price: activePkg.price,
+              qty: activePkg.qty || 1,
+              image: page.hero_image,
+            },
+          ],
+          note: note.trim() || null,
+        }),
+      }).catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [
+    name,
+    phone,
+    address,
+    deliveryArea,
+    note,
+    subtotal,
+    total,
+    successOrder,
+    page.slug,
+    page.product_id,
+    page.title,
+    page.hero_image,
+    activePkg.label,
+    activePkg.price,
+    activePkg.qty,
+  ]);
+
   const waNumber = (settings.whatsapp || "").replace(/[^0-9]/g, "");
 
   const checkoutTracked = useRef(false);
@@ -212,40 +266,45 @@ export function LandingPageView({
     const orderNumber = generateOrderNumber();
 
     try {
-      const supabase = getSupabaseBrowser();
-      const { error: insertError } = await supabase.from("orders").insert({
-        order_number: orderNumber,
-        source: "landing_page",
-        landing_page_slug: page.slug,
-        customer_name: name.trim(),
-        customer_phone: phone.trim(),
-        customer_address: address.trim(),
-        delivery_area: deliveryArea,
-        delivery_charge: deliveryCharge,
-        subtotal,
-        total,
-        payment_method: "cod",
-        payment_sender: null,
-        payment_trx_id: null,
-        items: [
-          {
-            product_id: page.product_id || undefined,
-            name: `${page.title} — ${activePkg.label}`,
-            price: activePkg.price,
-            qty: activePkg.qty || 1,
-            image: page.hero_image,
-          },
-        ],
-        note: note.trim() || null,
-        status: "pending",
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_number: orderNumber,
+          session_key: sessionKeyRef.current,
+          source: "landing_page",
+          landing_page_slug: page.slug,
+          customer_name: name.trim(),
+          customer_phone: phone.trim(),
+          customer_address: address.trim(),
+          delivery_area: deliveryArea,
+          delivery_charge: deliveryCharge,
+          subtotal,
+          total,
+          items: [
+            {
+              product_id: page.product_id || undefined,
+              name: `${page.title} — ${activePkg.label}`,
+              price: activePkg.price,
+              qty: activePkg.qty || 1,
+              image: page.hero_image,
+            },
+          ],
+          note: note.trim() || null,
+        }),
       });
 
-      if (insertError) {
-        throw new Error(insertError.message);
+      const resData = await res.json().catch(() => ({}));
+      if (!res.ok || !resData.ok) {
+        throw new Error(
+          resData.message || "অর্ডার সাবমিট করতে সমস্যা হয়েছে।"
+        );
       }
 
+      const finalOrderNumber = resData.order_number || orderNumber;
+
       trackPurchase({
-        orderNumber,
+        orderNumber: finalOrderNumber,
         items: [
           {
             id: page.product_id || page.id,
@@ -259,16 +318,14 @@ export function LandingPageView({
       });
 
       setSuccessOrder({
-        orderNumber,
+        orderNumber: finalOrderNumber,
         customerName: name.trim(),
         total,
       });
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "অর্ডার সাবমিট করতে সমস্যা হয়েছে।";
-      setError(
-        `অর্ডার সাবমিট হয়নি: ${message} (Supabase-এ schema.sql রান করা আছে কিনা চেক করুন)`
-      );
+      setError(message);
     } finally {
       setSubmitting(false);
     }

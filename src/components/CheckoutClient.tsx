@@ -16,7 +16,6 @@ import {
 import { SiteSettings } from "@/types/database";
 import { useCart } from "./CartContext";
 import { formatBDT, generateOrderNumber } from "@/lib/utils";
-import { getSupabaseBrowser } from "@/lib/supabase";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/tracking";
 import { OrderSuccessModal } from "./OrderSuccessModal";
 
@@ -39,11 +38,48 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
     total: number;
   } | null>(null);
 
+  const sessionKeyRef = useRef<string>(
+    `store-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
+
   const deliveryCharge =
     deliveryArea === "inside_dhaka"
       ? settings.inside_dhaka_charge
       : settings.outside_dhaka_charge;
   const total = subtotal + deliveryCharge;
+
+  // Silent Incomplete Order Capture (debounced 1.2s once phone has >=10 digits)
+  useEffect(() => {
+    const phoneDigits = phone.replace(/[^0-9]/g, "");
+    if (items.length === 0 || phoneDigits.length < 10 || successOrder) return;
+    const timer = setTimeout(() => {
+      fetch("/api/incomplete-orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_key: sessionKeyRef.current,
+          source: "store",
+          landing_page_slug: null,
+          customer_name: name.trim(),
+          customer_phone: phone.trim(),
+          customer_address: address.trim(),
+          delivery_area: deliveryArea,
+          subtotal,
+          total,
+          items: items.map((i) => ({
+            product_id: i.product_id,
+            name: i.name,
+            price: i.price,
+            qty: i.qty,
+            image: i.image,
+            variant: i.variant,
+          })),
+          note: note.trim() || null,
+        }),
+      }).catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [name, phone, address, deliveryArea, note, items, subtotal, total, successOrder]);
 
   const checkoutTracked = useRef(false);
   useEffect(() => {
@@ -78,39 +114,44 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
     const orderNumber = generateOrderNumber();
 
     try {
-      const supabase = getSupabaseBrowser();
-      const { error: insertError } = await supabase.from("orders").insert({
-        order_number: orderNumber,
-        source: "store",
-        landing_page_slug: null,
-        customer_name: name.trim(),
-        customer_phone: phone.trim(),
-        customer_address: address.trim(),
-        delivery_area: deliveryArea,
-        delivery_charge: deliveryCharge,
-        subtotal,
-        total,
-        payment_method: "cod",
-        payment_sender: null,
-        payment_trx_id: null,
-        items: items.map((i) => ({
-          product_id: i.product_id,
-          name: i.name,
-          price: i.price,
-          qty: i.qty,
-          image: i.image,
-          variant: i.variant,
-        })),
-        note: note.trim() || null,
-        status: "pending",
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_number: orderNumber,
+          session_key: sessionKeyRef.current,
+          source: "store",
+          landing_page_slug: null,
+          customer_name: name.trim(),
+          customer_phone: phone.trim(),
+          customer_address: address.trim(),
+          delivery_area: deliveryArea,
+          delivery_charge: deliveryCharge,
+          subtotal,
+          total,
+          items: items.map((i) => ({
+            product_id: i.product_id,
+            name: i.name,
+            price: i.price,
+            qty: i.qty,
+            image: i.image,
+            variant: i.variant,
+          })),
+          note: note.trim() || null,
+        }),
       });
 
-      if (insertError) {
-        throw new Error(insertError.message);
+      const resData = await res.json().catch(() => ({}));
+      if (!res.ok || !resData.ok) {
+        throw new Error(
+          resData.message || "অর্ডার সাবমিট করতে সমস্যা হয়েছে।"
+        );
       }
 
+      const finalOrderNumber = resData.order_number || orderNumber;
+
       trackPurchase({
-        orderNumber,
+        orderNumber: finalOrderNumber,
         items: items.map((i) => ({
           id: i.product_id,
           name: i.name,
@@ -123,14 +164,14 @@ export function CheckoutClient({ settings }: { settings: SiteSettings }) {
 
       clearCart();
       setSuccessOrder({
-        orderNumber,
+        orderNumber: finalOrderNumber,
         customerName: name.trim(),
         total,
       });
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "অর্ডার সাবমিট করতে সমস্যা হয়েছে।";
-      setError(`অর্ডার সাবমিট হয়নি: ${message}`);
+      setError(message);
     } finally {
       setSubmitting(false);
     }

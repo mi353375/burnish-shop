@@ -8,11 +8,13 @@ import {
   ExternalLink,
   Loader2,
   Save,
+  ShieldAlert,
+  Truck,
   Zap,
 } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { getSupabaseBrowser } from "@/lib/supabase";
-import { SiteSettings } from "@/types/database";
+import { AdminIntegrations, SiteSettings } from "@/types/database";
 import { DEMO_SETTINGS } from "@/lib/demo-data";
 
 interface PixelTestResult {
@@ -51,6 +53,12 @@ function loadScript(src: string, id: string): Promise<boolean> {
 
 export default function AdminSettingsPage() {
   const [form, setForm] = useState<SiteSettings>(DEMO_SETTINGS);
+  const [integrations, setIntegrations] = useState<AdminIntegrations>({
+    id: 1,
+    steadfast_api_key: "",
+    steadfast_secret_key: "",
+    steadfast_base_url: "https://portal.packzy.com/api/v1",
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -61,21 +69,32 @@ export default function AdminSettingsPage() {
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
-    supabase
-      .from("site_settings")
-      .select("*")
-      .eq("id", 1)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data)
-          setForm({
-            ...DEMO_SETTINGS,
-            ...(data as SiteSettings),
-            facebook_pixel_id: data.facebook_pixel_id || "",
-            tiktok_pixel_id: data.tiktok_pixel_id || "",
-          });
-        setLoading(false);
-      });
+    Promise.all([
+      supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+      supabase.from("admin_integrations").select("*").eq("id", 1).maybeSingle(),
+    ]).then(([settingsRes, intRes]) => {
+      if (settingsRes.data) {
+        setForm({
+          ...DEMO_SETTINGS,
+          ...(settingsRes.data as SiteSettings),
+          facebook_pixel_id: settingsRes.data.facebook_pixel_id || "",
+          tiktok_pixel_id: settingsRes.data.tiktok_pixel_id || "",
+          block_duplicate_orders:
+            settingsRes.data.block_duplicate_orders ?? true,
+          duplicate_block_hours: settingsRes.data.duplicate_block_hours ?? 24,
+        });
+      }
+      if (intRes.data) {
+        setIntegrations({
+          id: 1,
+          steadfast_api_key: intRes.data.steadfast_api_key || "",
+          steadfast_secret_key: intRes.data.steadfast_secret_key || "",
+          steadfast_base_url:
+            intRes.data.steadfast_base_url || "https://portal.packzy.com/api/v1",
+        });
+      }
+      setLoading(false);
+    });
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -86,14 +105,30 @@ export default function AdminSettingsPage() {
 
     try {
       const supabase = getSupabaseBrowser();
-      const { error: upsertErr } = await supabase.from("site_settings").upsert({
-        ...form,
-        id: 1,
-        inside_dhaka_charge: Number(form.inside_dhaka_charge) || 0,
-        outside_dhaka_charge: Number(form.outside_dhaka_charge) || 0,
-        updated_at: new Date().toISOString(),
-      });
-      if (upsertErr) throw upsertErr;
+      const [settingsUpsert, intUpsert] = await Promise.all([
+        supabase.from("site_settings").upsert({
+          ...form,
+          id: 1,
+          inside_dhaka_charge: Number(form.inside_dhaka_charge) || 0,
+          outside_dhaka_charge: Number(form.outside_dhaka_charge) || 0,
+          duplicate_block_hours: Math.max(
+            1,
+            Number(form.duplicate_block_hours) || 24
+          ),
+          updated_at: new Date().toISOString(),
+        }),
+        supabase.from("admin_integrations").upsert({
+          id: 1,
+          steadfast_api_key: integrations.steadfast_api_key.trim(),
+          steadfast_secret_key: integrations.steadfast_secret_key.trim(),
+          steadfast_base_url:
+            integrations.steadfast_base_url.trim() ||
+            "https://portal.packzy.com/api/v1",
+          updated_at: new Date().toISOString(),
+        }),
+      ]);
+      if (settingsUpsert.error) throw settingsUpsert.error;
+      if (intUpsert.error) throw intUpsert.error;
       fetch("/api/revalidate", { method: "POST" }).catch(() => {});
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -485,6 +520,134 @@ export default function AdminSettingsPage() {
                 }
                 className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
               />
+            </div>
+          </div>
+
+          {/* Anti-Duplicate / Fake Order Blocker */}
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="h-5 w-5 text-amber-600" />
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  ডুপ্লিকেট / ফেক অর্ডার প্রোটেকশন (Same Phone & IP Blocker)
+                </h3>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  form.block_duplicate_orders
+                    ? "bg-emerald-600 text-white"
+                    : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                {form.block_duplicate_orders ? "Protected ON" : "OFF"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">
+              একই মোবাইল নাম্বার অথবা একই IP অ্যাড্রেস থেকে নির্দিষ্ট সময়ের
+              মধ্যে দ্বিতীয় অর্ডার অটোমেটিক ব্লক করবে (ক্যান্সেল করা অর্ডার বাদে)।
+            </p>
+            <div className="flex flex-wrap items-center gap-5 pt-1">
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={form.block_duplicate_orders}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      block_duplicate_orders: e.target.checked,
+                    })
+                  }
+                  className="h-4 w-4 accent-emerald-600"
+                />
+                <span>ডাবল অর্ডার ব্লক চালু রাখুন</span>
+              </label>
+
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                <span>ব্লক সময় (ঘণ্টা):</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={168}
+                  value={form.duplicate_block_hours}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      duplicate_block_hours: Number(e.target.value),
+                    })
+                  }
+                  className="w-20 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-center font-mono text-sm outline-none focus:border-emerald-500"
+                />
+                <span className="text-slate-500">ঘণ্টা</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Steadfast Courier API Integration (Private) */}
+          <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Truck className="h-5 w-5 text-purple-600" />
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Steadfast কুরিয়ার অটো ডিসপ্যাচ (API Setup)
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    Steadfast Merchant Portal → More → API থেকে Api-Key ও
+                    Secret-Key এখানে বসালেই অর্ডার প্যানেল থেকে ১ ক্লিকে পার্সেল
+                    পাঠাতে পারবে। (কীগুলো সম্পূর্ণ গোপন ও শুধু অ্যাডমিনের জন্য সুরক্ষিত!)
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  integrations.steadfast_api_key?.trim() &&
+                  integrations.steadfast_secret_key?.trim()
+                    ? "bg-purple-600 text-white"
+                    : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                {integrations.steadfast_api_key?.trim() &&
+                integrations.steadfast_secret_key?.trim()
+                  ? "Connected"
+                  : "Not Set"}
+              </span>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Steadfast Api-Key
+                </label>
+                <input
+                  type="text"
+                  value={integrations.steadfast_api_key}
+                  onChange={(e) =>
+                    setIntegrations({
+                      ...integrations,
+                      steadfast_api_key: e.target.value,
+                    })
+                  }
+                  placeholder="Steadfast Api-Key..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-xs outline-none focus:border-purple-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Steadfast Secret-Key
+                </label>
+                <input
+                  type="password"
+                  value={integrations.steadfast_secret_key}
+                  onChange={(e) =>
+                    setIntegrations({
+                      ...integrations,
+                      steadfast_secret_key: e.target.value,
+                    })
+                  }
+                  placeholder="Steadfast Secret-Key..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-xs outline-none focus:border-purple-500"
+                />
+              </div>
             </div>
           </div>
 
